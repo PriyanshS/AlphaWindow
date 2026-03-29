@@ -1,0 +1,5 @@
+{
+  "name": "X-Market Analyzer",
+  "description": "A database and Chrome extension that analyzes X (Twitter) posts for financial sentiment using Gemini.",
+  "requestFramePermissions": []
+}
