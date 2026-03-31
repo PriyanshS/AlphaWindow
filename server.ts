@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI, Type } from '@google/genai';
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDocs, collection, query, orderBy, limit, deleteDoc } from 'firebase/firestore';
 import fs from 'fs';
@@ -56,51 +55,14 @@ async function startServer() {
         return res.status(400).json({ error: 'Missing required fields' });
       }
 
-      // Analyze with Gemini
-      const currentKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
-      if (!currentKey) {
-        throw new Error("API Key is missing from environment variables.");
-      }
-      const ai = new GoogleGenAI({ apiKey: currentKey.trim() });
-      
-      const prompt = `Analyze the following social media post regarding financial markets.
-      Post text: "${text}"
-      
-      Extract the following information:
-      - financialValidity: A score from 0 to 100 indicating how valid or impactful this post is financially.
-      - region: The geographic region this post is most relevant to (e.g., "US", "Europe", "Asia", "Global").
-      - ticker: The stock ticker symbol this news most closely affects (e.g., "AAPL", "TSLA"). If none, use "NONE".
-      - sentiment: The sentiment of the post regarding the ticker. Must be exactly one of: "buy", "sell", or "hold".
-      `;
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              financialValidity: { type: Type.NUMBER },
-              region: { type: Type.STRING },
-              ticker: { type: Type.STRING },
-              sentiment: { type: Type.STRING, enum: ['buy', 'sell', 'hold'] }
-            },
-            required: ['financialValidity', 'region', 'ticker', 'sentiment']
-          }
-        }
-      });
-
-      const analysis = JSON.parse(response.text || '{}');
-
       const postData = {
         postId: String(postId),
         username: String(username),
         text: String(text),
-        financialValidity: Number(analysis.financialValidity) || 0,
-        region: String(analysis.region) || 'Unknown',
-        ticker: String(analysis.ticker) || 'NONE',
-        sentiment: ['buy', 'sell', 'hold'].includes(analysis.sentiment) ? analysis.sentiment : 'hold',
+        financialValidity: 50,
+        region: 'Global',
+        ticker: 'NONE',
+        sentiment: 'hold',
         timestamp: Number(timestamp)
       };
 
@@ -110,12 +72,9 @@ async function startServer() {
       res.json({ success: true, data: postData });
     } catch (error) {
       console.error("Analysis Error:", error);
-      const currentKey = process.env.GEMINI_API_KEY || process.env.API_KEY || 'MISSING_KEY';
       res.status(500).json({ 
         error: 'Failed to analyze post', 
-        details: error instanceof Error ? error.message : String(error),
-        debugKeyStart: currentKey.substring(0, 4),
-        envKeys: Object.keys(process.env).filter(k => k.includes('KEY') || k.includes('GEMINI') || k.includes('API'))
+        details: error instanceof Error ? error.message : String(error)
       });
     }
   };
