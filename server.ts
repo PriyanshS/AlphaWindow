@@ -2,25 +2,57 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { createServer as createViteServer } from 'vite';
-import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDocs, collection, query, orderBy, limit, deleteDoc } from 'firebase/firestore';
+import { Pool } from 'pg';
 import fs from 'fs';
 import path from 'path';
 
-// Load Firebase config
-const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-let firebaseConfig;
-try {
-  firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'));
-} catch (e) {
-  console.error("Failed to load firebase-applet-config.json", e);
+// Initialize Postgres Connection Pool
+const pool = new Pool({
+  user: process.env.DB_USER || 'postgres',
+  password: process.env.DB_PASSWORD || 'postgres',
+  host: process.env.DB_HOST || 'localhost',
+  port: parseInt(process.env.DB_PORT || '5432'),
+  database: 'X',
+});
+
+// Initialize database schema
+async function initializeDatabase() {
+  const client = await pool.connect();
+  try {
+    // Create posts table if it doesn't exist
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS posts (
+        id SERIAL PRIMARY KEY,
+        "postId" VARCHAR(255) UNIQUE NOT NULL,
+        username VARCHAR(255) NOT NULL,
+        text TEXT NOT NULL,
+        "financialValidity" INTEGER DEFAULT 50,
+        region VARCHAR(100) DEFAULT 'Global',
+        ticker VARCHAR(10) DEFAULT 'NONE',
+        sentiment VARCHAR(20) DEFAULT 'hold',
+        timestamp BIGINT NOT NULL,
+        "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    
+    // Create index on timestamp for faster queries
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_posts_timestamp ON posts(timestamp DESC);
+    `);
+    
+    console.log("Database initialized successfully");
+  } catch (error) {
+    console.error("Failed to initialize database:", error);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-
 async function startServer() {
+  // Initialize database first
+  await initializeDatabase();
+
   const server = express();
   const PORT = process.env.PORT || 3000;
 
@@ -66,8 +98,13 @@ async function startServer() {
         timestamp: Number(timestamp)
       };
 
-      // Save to Firestore
-      await setDoc(doc(db, 'posts', postData.postId), postData);
+      // Save to PostgreSQL
+      await pool.query(
+        `INSERT INTO posts ("postId", username, text, "financialValidity", region, ticker, sentiment, timestamp)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT ("postId") DO NOTHING`,
+        [postData.postId, postData.username, postData.text, postData.financialValidity, postData.region, postData.ticker, postData.sentiment, postData.timestamp]
+      );
 
       res.json({ success: true, data: postData });
     } catch (error) {
@@ -85,9 +122,13 @@ async function startServer() {
   // API endpoint to retrieve posts
   server.get('/api/posts', async (req, res) => {
     try {
-      const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(100));
-      const querySnapshot = await getDocs(q);
-      const posts = querySnapshot.docs.map(doc => doc.data());
+      const result = await pool.query(
+        `SELECT "postId", username, text, "financialValidity", region, ticker, sentiment, timestamp
+         FROM posts
+         ORDER BY timestamp DESC
+         LIMIT 100`
+      );
+      const posts = result.rows;
       res.json({ success: true, data: posts });
     } catch (error) {
       console.error("Fetch Error:", error);
@@ -95,13 +136,10 @@ async function startServer() {
     }
   });
 
-  // API endpoint to reset database (24 hours)
+  // API endpoint to reset database (delete all posts)
   server.post('/api/reset', async (req, res) => {
     try {
-      const q = query(collection(db, 'posts'));
-      const querySnapshot = await getDocs(q);
-      const deletePromises = querySnapshot.docs.map(doc => deleteDoc(doc.ref));
-      await Promise.all(deletePromises);
+      await pool.query('DELETE FROM posts');
       res.json({ success: true, message: 'Database reset successfully' });
     } catch (error) {
       console.error("Reset Error:", error);
@@ -113,10 +151,7 @@ async function startServer() {
   setInterval(async () => {
     try {
       console.log("Running automatic 24-hour database reset...");
-      const q = query(collection(db, 'posts'));
-      const querySnapshot = await getDocs(q);
-      const deletePromises = querySnapshot.docs.map(doc => deleteDoc(doc.ref));
-      await Promise.all(deletePromises);
+      await pool.query('DELETE FROM posts');
       console.log("Automatic reset completed.");
     } catch (error) {
       console.error("Automatic reset error:", error);
@@ -143,8 +178,27 @@ async function startServer() {
     });
   }
 
-  server.listen(PORT, '0.0.0.0', () => {
+  const httpServer = server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
+  });
+
+  // Graceful shutdown
+  process.on('SIGINT', async () => {
+    console.log('Shutting down gracefully...');
+    httpServer.close(async () => {
+      await pool.end();
+      console.log('Pool closed');
+      process.exit(0);
+    });
+  });
+
+  process.on('SIGTERM', async () => {
+    console.log('Shutting down gracefully...');
+    httpServer.close(async () => {
+      await pool.end();
+      console.log('Pool closed');
+      process.exit(0);
+    });
   });
 }
 
