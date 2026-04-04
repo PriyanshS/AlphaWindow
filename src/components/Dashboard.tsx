@@ -1,6 +1,16 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { RefreshCw, Trash2, Download, Code, ExternalLink, Activity, Globe, TrendingUp, TrendingDown, Minus, BarChart3, MessageSquareText, Zap } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { 
+  Activity, Zap, Search, LayoutGrid, Book, User, LogOut, 
+  ChevronRight, RefreshCw, Trash2, TrendingUp, TrendingDown, 
+  Minus, Globe, MessageSquareText, BarChart3, Clock, Terminal,
+  Filter, Cpu, Database, Menu, X, Bot, Sparkles
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import Vault from './Vault';
+import Analyst from './Analyst';
+import DBMS from './DBMS';
+
+
 
 interface Post {
   postId: string;
@@ -10,41 +20,53 @@ interface Post {
   region: string;
   ticker: string;
   sentiment: 'buy' | 'sell' | 'hold';
-  timestamp: number;
+  category: string;
+  timestamp: string | number;
+  confidence?: number;
+  views?: number;
+  likes?: number;
 }
 
-export default function Dashboard() {
+interface DashboardProps {
+  token: string;
+  user: { id: number; username: string };
+  onLogout: () => void;
+}
+
+type View = 'feed' | 'vault' | 'profile' | 'analyst' | 'db';
+
+
+
+export default function Dashboard({ token, user, onLogout }: DashboardProps) {
   const [posts, setPosts] = useState<Post[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
-  const [showExtensionCode, setShowExtensionCode] = useState(false);
+  const [activeView, setActiveView] = useState<View>('feed');
+  const [activeCategory, setActiveCategory] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [sortBy, setSortBy] = useState<'timestamp' | 'likes' | 'views'>('timestamp');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  
+  // Temporal Cursor State
+  const [cursorTs, setCursorTs] = useState<number | null>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
 
   const fetchPosts = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/posts');
-      const data = await res.json();
-      if (data.success) {
-        setPosts(data.data);
-      }
-    } catch (error) {
-      console.error('Error fetching posts:', error);
+      const [postsRes, statsRes] = await Promise.all([
+        fetch('/api/posts'),
+        fetch('/api/stats')
+      ]);
+      const postsData = await postsRes.json();
+      const statsData = await statsRes.json();
+      if (postsData.success) setPosts(postsData.data);
+      if (statsData.success) setTotalCount(statsData.total);
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const resetDatabase = async () => {
-    if (!confirm('Are you sure you want to reset the database? This will delete all analyzed posts.')) return;
-    try {
-      const res = await fetch('/api/reset', { method: 'POST' });
-      const data = await res.json();
-      if (data.success) {
-        setPosts([]);
-        alert('Database reset successfully.');
-      }
-    } catch (error) {
-      console.error('Error resetting database:', error);
-      alert('Failed to reset database.');
     }
   };
 
@@ -54,422 +76,463 @@ export default function Dashboard() {
     return () => clearInterval(interval);
   }, []);
 
-  // Calculate Statistics
-  const stats = useMemo(() => {
-    const total = posts.length;
-    const bullish = posts.filter(p => p.sentiment === 'buy').length;
-    const bearish = posts.filter(p => p.sentiment === 'sell').length;
-    
-    // Find top ticker
-    const tickerCounts: Record<string, number> = {};
-    posts.forEach(p => {
-      if (p.ticker && p.ticker !== 'NONE') {
-        tickerCounts[p.ticker] = (tickerCounts[p.ticker] || 0) + 1;
-      }
-    });
-    let topTicker = 'NONE';
-    let maxCount = 0;
-    Object.entries(tickerCounts).forEach(([ticker, count]) => {
-      if (count > maxCount) {
-        maxCount = count;
-        topTicker = ticker;
-      }
-    });
-
-    return { total, bullish, bearish, topTicker };
+  const categories = useMemo(() => {
+    const cats = new Set(posts.map(p => p.category));
+    return ['ALL', ...Array.from(cats)].sort();
   }, [posts]);
 
+  const filteredPosts = useMemo(() => {
+    const filtered = posts.filter(p => {
+      const matchesCategory = activeCategory === 'ALL' || p.category === activeCategory;
+      const matchesSearch = 
+        p.text.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.ticker.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+
+    return [...filtered].sort((a, b) => {
+      const valA = Number(a[sortBy]) || 0;
+      const valB = Number(b[sortBy]) || 0;
+      return sortOrder === 'desc' ? valB - valA : valA - valB;
+    });
+  }, [posts, activeCategory, searchQuery, sortBy, sortOrder]);
+
+  const stats = useMemo(() => {
+    const total = posts.length;
+    if (!total) return { total, topCategory: 'N/A', topPct: 0 };
+    
+    const catCounts: { [key: string]: number } = {};
+    posts.forEach(p => {
+      const cat = p.category || 'General';
+      catCounts[cat] = (catCounts[cat] || 0) + 1;
+    });
+    
+    let topCat = 'General';
+    let maxCount = 0;
+    Object.entries(catCounts).forEach(([cat, count]) => {
+      if (count > maxCount) {
+        maxCount = count;
+        topCat = cat;
+      }
+    });
+
+    return { 
+      total, 
+      topCategory: topCat.toUpperCase(), 
+      topPct: Math.round((maxCount / total) * 100) 
+    };
+  }, [posts]);
+
+  // Temporal Cursor Handler
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!feedRef.current || filteredPosts.length < 2) return;
+    const rect = feedRef.current.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / rect.width;
+    
+    const timestamps = filteredPosts.map(p => Number(p.timestamp));
+    const minTs = Math.min(...timestamps);
+    const maxTs = Math.max(...timestamps);
+    const ts = minTs + rx * (maxTs - minTs);
+    setCursorTs(ts);
+  };
+
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 p-4 md:p-8 font-sans selection:bg-blue-500/30">
-      <div className="max-w-[1400px] mx-auto space-y-8">
-        
-        {/* Header */}
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-neutral-900/50 backdrop-blur-xl p-6 rounded-2xl border border-neutral-800/50 shadow-2xl">
+    <div className="min-h-screen bg-bg-terminal text-white font-mono flex overflow-hidden">
+      <div className="scanline" />
+      
+      {/* Sidebar */}
+      <aside className={`
+        ${isSidebarOpen ? 'w-64' : 'w-20'} 
+        bg-bg-1 border-r border-gold/10 flex flex-col transition-all duration-300 relative z-30
+      `}>
+        {/* Profile Section */}
+        <div className="p-6 border-b border-gold/10 bg-bg-2">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20">
-              <Activity className="w-6 h-6 text-blue-400" />
+            <div className="w-10 h-10 rounded-xl bg-gold/10 border border-gold/20 flex items-center justify-center shrink-0">
+              <User className="w-5 h-5 text-gold" />
             </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-3">
-                X-Market Analyzer
-                <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 text-xs font-mono uppercase tracking-wider border border-blue-500/20">Live</span>
-              </h1>
-              <p className="text-neutral-400 text-sm mt-1">Real-time financial sentiment engine</p>
+            {isSidebarOpen && (
+              <div className="overflow-hidden">
+                <div className="text-xs font-bold text-white truncate uppercase tracking-tighter">{user.username}</div>
+                <div className="text-[9px] text-gold/60 font-bold tracking-widest">{user.id.toString().padStart(4, '0')} · OPERATOR</div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 overflow-y-auto p-4 space-y-6 custom-scrollbar">
+          <div>
+            <div className="text-[10px] text-neu uppercase tracking-[0.2em] mb-4 pl-2 font-bold">Core Systems</div>
+            <div className="space-y-1">
+              <NavBtn 
+                icon={<LayoutGrid className="w-4 h-4" />} 
+                label="Cockpit" 
+                active={activeView === 'feed'} 
+                collapsed={!isSidebarOpen}
+                onClick={() => setActiveView('feed')} 
+              />
+              <NavBtn 
+                icon={<Book className="w-4 h-4" />} 
+                label="The Vault" 
+                active={activeView === 'vault'} 
+                collapsed={!isSidebarOpen}
+                onClick={() => setActiveView('vault')} 
+              />
+              <NavBtn 
+                icon={<Bot className="w-4 h-4" />} 
+                label="AI Analyst" 
+                active={activeView === 'analyst'} 
+                collapsed={!isSidebarOpen}
+                onClick={() => setActiveView('analyst')} 
+              />
+              <NavBtn 
+                icon={<Database className="w-4 h-4" />} 
+                label="DB Engine" 
+                active={activeView === 'db'} 
+                collapsed={!isSidebarOpen}
+                onClick={() => setActiveView('db')} 
+              />
+              <NavBtn 
+                icon={<User className="w-4 h-4" />} 
+                label="Operator" 
+                active={activeView === 'profile'} 
+                collapsed={!isSidebarOpen}
+                onClick={() => setActiveView('profile')} 
+              />
+
+
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <button 
-              onClick={() => setShowExtensionCode(!showExtensionCode)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-xl font-medium transition-all border border-neutral-700 hover:border-neutral-600 shadow-sm"
-            >
-              <Code className="w-4 h-4" />
-              {showExtensionCode ? 'Hide Setup' : 'Extension Setup'}
+
+          <AnimatePresence>
+            {activeView === 'feed' && isSidebarOpen && (
+              <motion.div 
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+              >
+                <div className="text-[10px] text-neu uppercase tracking-[0.2em] mb-4 pl-2 font-bold">Categories</div>
+                <div className="space-y-1 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
+                  {categories.map(cat => (
+                    <button
+                      key={cat}
+                      onClick={() => setActiveCategory(cat)}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-[10px] font-bold tracking-wider transition-all uppercase flex items-center justify-between group ${
+                        activeCategory === cat ? 'bg-gold/10 text-gold border border-gold/20' : 'text-neu hover:text-white hover:bg-white/5 border border-transparent'
+                      }`}
+                    >
+                      {cat}
+                      <span className="opacity-30 text-[8px] group-hover:opacity-100 transition-opacity">
+                        {posts.filter(p => p.category === cat || (cat === 'ALL')).length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </nav>
+
+        {/* Footer Actions */}
+        <div className="p-4 border-t border-gold/10 bg-bg-2">
+          <button 
+            onClick={onLogout}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-bear hover:bg-bear/10 transition-all font-bold text-[11px] tracking-[0.15em]"
+          >
+            <LogOut className="w-4 h-4" />
+            {isSidebarOpen && 'TERMINATE'}
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <main className="flex-1 flex flex-col min-w-0 relative">
+        {/* Header */}
+        <header className="h-16 border-b border-gold/10 bg-bg-terminal flex items-center justify-between px-8 relative z-20">
+          <div className="flex items-center gap-6">
+            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 text-neu hover:text-gold transition-colors">
+              {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
-            <button 
-              onClick={fetchPosts}
-              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600/10 text-blue-400 hover:bg-blue-600/20 rounded-xl font-medium transition-all border border-blue-500/20 hover:border-blue-500/40 shadow-sm"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </button>
-            <button 
-              onClick={resetDatabase}
-              className="flex items-center gap-2 px-4 py-2.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-xl font-medium transition-all border border-red-500/20 hover:border-red-500/40 shadow-sm"
-            >
-              <Trash2 className="w-4 h-4" />
-              Reset
-            </button>
+            <div>
+              <h1 className="text-xl font-serif text-white flex items-center gap-3">
+                ALPHA WINDOW
+                <span className="px-1.5 py-0.5 bg-bull/10 text-bull text-[9px] font-mono border border-bull/20 rounded uppercase tracking-widest">Research Assistant</span>
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-6">
+            <div className="relative group w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neu group-focus-within:text-gold transition-colors" />
+              <input 
+                type="text" 
+                placeholder="SEARCH INTEL..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-bg-1 border border-white/5 rounded-lg py-2 pl-10 pr-4 text-[10px] font-mono text-white focus:border-gold/30 outline-none transition-all placeholder:text-neu/30 tracking-widest uppercase"
+              />
+            </div>
+            <div className="flex items-center gap-4 border-l border-gold/10 pl-6 h-8">
+              <StatusItem icon={<Cpu className="w-3.5 h-3.5" />} label="STK" active />
+              <StatusItem icon={<Database className="w-3.5 h-3.5" />} label="SQL" active />
+            </div>
           </div>
         </header>
 
-        {/* Stats Row */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard 
-            title="Total Analyzed" 
-            value={stats.total.toString()} 
-            icon={<MessageSquareText className="w-5 h-5 text-blue-400" />} 
-            trend="+12% this hour"
-            trendUp={true}
-          />
-          <StatCard 
-            title="Bullish Sentiment" 
-            value={stats.total > 0 ? Math.round((stats.bullish / stats.total) * 100) + '%' : '0%'} 
-            icon={<TrendingUp className="w-5 h-5 text-emerald-400" />} 
-            trend={`${stats.bullish} posts`}
-            trendUp={true}
-            color="emerald"
-          />
-          <StatCard 
-            title="Bearish Sentiment" 
-            value={stats.total > 0 ? Math.round((stats.bearish / stats.total) * 100) + '%' : '0%'} 
-            icon={<TrendingDown className="w-5 h-5 text-rose-400" />} 
-            trend={`${stats.bearish} posts`}
-            trendUp={false}
-            color="rose"
-          />
-          <StatCard 
-            title="Top Ticker" 
-            value={stats.topTicker !== 'NONE' ? `$${stats.topTicker}` : '--'} 
-            icon={<BarChart3 className="w-5 h-5 text-amber-400" />} 
-            trend="Most mentioned"
-            trendUp={true}
-            color="amber"
-          />
-        </div>
-
-        {/* Extension Code Modal / Section */}
-        <AnimatePresence>
-          {showExtensionCode && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <div className="bg-neutral-900/80 backdrop-blur-md text-neutral-100 p-6 rounded-2xl shadow-2xl border border-neutral-800">
-                <div className="flex justify-between items-center mb-4">
-                  <h2 className="text-xl font-semibold flex items-center gap-2">
-                    <Download className="w-5 h-5 text-blue-400" />
-                    Chrome Extension Setup
-                  </h2>
-                  <button onClick={() => setShowExtensionCode(false)} className="text-neutral-400 hover:text-white transition-colors">Close</button>
+        {/* View Content */}
+        <div className="flex-1 overflow-hidden p-8">
+          <AnimatePresence mode="wait">
+            {activeView === 'feed' ? (
+              <motion.div 
+                key="feed"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                className="h-full flex flex-col gap-8"
+              >
+                {/* KPI Strip */}
+                <div className="grid grid-cols-4 gap-4 shrink-0">
+                  <KPICard title="TOTAL INTEL" value={totalCount.toString()} sub="Stored fragments" icon={<Database className="w-4 h-4 text-gold" />} />
+                  <KPICard title="HOT SECTOR" value={stats.topCategory} sub={`${stats.topPct}% dominance`} icon={<Zap className="w-4 h-4 text-gold" />} />
+                  <KPICard title="DATA DENSITY" value={`${Math.round(totalCount / Math.max(1, posts.length / 10))}x`} sub="Volume growth index" icon={<BarChart3 className="w-4 h-4 text-bull" />} color="bull" />
+                  <KPICard title="ACTIVE STREAM" value="SYNCED" sub="2s polling active" icon={<RefreshCw className="w-4 h-4 text-gold animate-spin-slow" />} />
                 </div>
-                <p className="text-neutral-400 mb-6 text-sm">
-                  Create a folder named <code className="bg-neutral-800 px-1.5 py-0.5 rounded text-neutral-300">x-analyzer-extension</code>. Save the following two files inside it. Then go to <code className="bg-neutral-800 px-1.5 py-0.5 rounded text-neutral-300">chrome://extensions/</code>, enable "Developer mode", and click "Load unpacked" to select the folder.
-                </p>
-                
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-300 mb-2 flex items-center gap-2">
-                      <Code className="w-4 h-4" /> manifest.json
-                    </h3>
-                    <pre className="bg-black/60 p-4 rounded-xl text-xs overflow-x-auto border border-neutral-800/80 text-emerald-400/90 font-mono shadow-inner">
-{`{
-  "manifest_version": 3,
-  "name": "X Market Analyzer",
-  "version": "1.0",
-  "description": "Analyzes financial posts on X and sends them to your database.",
-  "permissions": ["activeTab", "scripting"],
-  "host_permissions": ["*://*.x.com/*", "*://*.twitter.com/*"],
-  "content_scripts": [
-    {
-      "matches": ["*://*.x.com/*", "*://*.twitter.com/*"],
-      "js": ["content.js"]
-    }
-  ]
-}`}
-                    </pre>
+
+                {/* Main Feed Table */}
+                <div 
+                  className="flex-1 card-quant flex flex-col min-h-0 tc-wrap"
+                  ref={feedRef}
+                  onMouseMove={handleMouseMove}
+                  onMouseLeave={() => setCursorTs(null)}
+                >
+                  <div className="ch-quant">
+                    <div className="flex items-center gap-4">
+                      <span className="ct-quant">Live Intel Feed</span>
+                      <span className="text-[9px] text-neu/50 uppercase tracking-widest">{activeCategory} STREAM active</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                       <button 
+                        onClick={() => {
+                          const cycle: any = { timestamp: 'views', views: 'likes', likes: 'timestamp' };
+                          setSortBy(cycle[sortBy]);
+                        }}
+                        className="flex items-center gap-2 px-3 py-1 bg-white/5 border border-white/10 rounded font-mono text-[9px] text-gold hover:bg-white/10 transition-all uppercase tracking-widest font-bold"
+                       >
+                         <Filter className="w-3 h-3" /> SORT: {sortBy}
+                       </button>
+                       <div className="h-4 w-px bg-white/10 mx-1" />
+                       <span className="text-[10px] text-gold font-bold">{filteredPosts.length}</span>
+                       <span className="text-[8px] text-neu font-bold uppercase tracking-widest">RECORDS FOUND</span>
+                    </div>
+                  </div>
+
+                  {/* Temporal Cursor UI */}
+                  {cursorTs && (
+                    <div 
+                      className="tcursor on" 
+                      style={{ 
+                        left: `${((cursorTs - Math.min(...filteredPosts.map(p => Number(p.timestamp)))) / (Math.max(...filteredPosts.map(p => Number(p.timestamp))) - Math.min(...filteredPosts.map(p => Number(p.timestamp))))) * (feedRef.current?.getBoundingClientRect().width || 0)}px` 
+                      }}
+                    >
+                      <div className="ttip">{new Date(cursorTs).toLocaleTimeString([], { hour12: false })}</div>
+                    </div>
+                  )}
+
+                  <div className="flex-1 overflow-x-auto overflow-y-auto custom-scrollbar">
+                    <table className="w-full text-left text-[11px] whitespace-nowrap">
+                      <thead className="bg-bg-3 border-b border-white/5 sticky top-0 z-10 font-bold uppercase tracking-widest text-[9px]">
+                        <tr>
+                          <th 
+                            className="px-6 py-4 cursor-pointer hover:bg-white/5 transition-colors group"
+                            onClick={() => {
+                              if (sortBy === 'timestamp') setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc');
+                              else { setSortBy('timestamp'); setSortOrder('desc'); }
+                            }}
+                          >
+                             <div className="flex items-center gap-2">
+                               Timestamp {sortBy === 'timestamp' && (sortOrder === 'desc' ? <TrendingDown className="w-3 h-3 text-gold" /> : <TrendingUp className="w-3 h-3 text-gold" />)}
+                             </div>
+                          </th>
+                          <th className="px-6 py-4">Identity</th>
+                          <th className="px-6 py-4 min-w-[400px]">Data Fragment</th>
+                          <th className="px-6 py-4">Category</th>
+                          <th 
+                            className="px-6 py-4 cursor-pointer hover:bg-white/5 transition-colors group"
+                            onClick={() => {
+                              if (sortBy === 'views') setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc');
+                              else { setSortBy('views'); setSortOrder('desc'); }
+                            }}
+                          >
+                             <div className="flex items-center gap-2">
+                               Views {sortBy === 'views' && (sortOrder === 'desc' ? <TrendingDown className="w-3 h-3 text-gold" /> : <TrendingUp className="w-3 h-3 text-gold" />)}
+                             </div>
+                          </th>
+                          <th 
+                            className="px-6 py-4 cursor-pointer hover:bg-white/5 transition-colors group"
+                            onClick={() => {
+                              if (sortBy === 'likes') setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc');
+                              else { setSortBy('likes'); setSortOrder('desc'); }
+                            }}
+                          >
+                             <div className="flex items-center gap-2">
+                               Likes {sortBy === 'likes' && (sortOrder === 'desc' ? <TrendingDown className="w-3 h-3 text-gold" /> : <TrendingUp className="w-3 h-3 text-gold" />)}
+                             </div>
+                          </th>
+                          <th className="px-6 py-4">Asset</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5 font-mono">
+                        {loading && filteredPosts.length === 0 ? (
+                          <tr><td colSpan={8} className="py-24 text-center text-neu animate-pulse">Establishing encrypted link to database...</td></tr>
+                        ) : filteredPosts.map((post) => (
+                           <PostRow 
+                            key={post.postId} 
+                            post={post} 
+                            highlighted={cursorTs ? Math.abs(Number(post.timestamp) - cursorTs) < 300000 : false} 
+                           />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </motion.div>
+            ) : activeView === 'vault' ? (
+              <motion.div 
+                key="vault"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="h-full"
+              >
+                <Vault token={token} />
+              </motion.div>
+            ) : activeView === 'analyst' ? (
+              <motion.div 
+                key="analyst"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="h-full"
+              >
+                <Analyst token={token} />
+              </motion.div>
+            ) : activeView === 'db' ? (
+              <motion.div 
+                key="db"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="h-full"
+              >
+                <DBMS token={token} />
+              </motion.div>
+            ) : (
+
+
+              <motion.div 
+                key="profile"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="h-full flex items-center justify-center"
+              >
+                <div className="card-quant p-12 text-center max-w-lg w-full">
+                  <div className="w-24 h-24 rounded-2xl bg-gold/5 border border-gold/10 mx-auto mb-8 flex items-center justify-center">
+                    <User className="w-10 h-10 text-gold" />
+                  </div>
+                  <h2 className="text-3xl font-serif mb-2">{user.username}</h2>
+                  <p className="font-mono text-xs text-neu tracking-[0.2em] mb-10">SENIOR QUANT OPERATOR · CLASSIFIED</p>
+                  
+                  <div className="grid grid-cols-2 gap-4 mb-10">
+                    <div className="bg-bg-3 p-4 rounded-xl border border-white/5">
+                      <div className="text-[10px] text-neu mb-1">OPERATOR ID</div>
+                      <div className="text-gold font-bold"># {user.id.toString().padStart(6, '0')}</div>
+                    </div>
+                    <div className="bg-bg-3 p-4 rounded-xl border border-white/5">
+                      <div className="text-[10px] text-neu mb-1">CLEARANCE</div>
+                      <div className="text-bull font-bold">LEVEL O-5</div>
+                    </div>
                   </div>
                   
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-300 mb-2 flex items-center gap-2">
-                      <Code className="w-4 h-4" /> content.js
-                    </h3>
-                    <pre className="bg-black/60 p-4 rounded-xl text-xs overflow-x-auto border border-neutral-800/80 text-blue-300/90 font-mono shadow-inner h-[250px]">
-{`// Auto-scroll and scrape script
-// We use the public 'ais-pre-' URL to bypass the dev environment's authentication proxy
-const API_URL = "` + window.location.origin.replace('ais-dev-', 'ais-pre-') + `/api/analyze";
-const processedPosts = new Set();
-
-async function analyzePost(postElement) {
-  try {
-    const textElement = postElement.querySelector('[data-testid="tweetText"]');
-    const userElement = postElement.querySelector('[data-testid="User-Name"]');
-    
-    if (!textElement || !userElement) return;
-    
-    const text = textElement.innerText;
-    const username = userElement.innerText.split('\\n')[0];
-    
-    const postId = btoa(unescape(encodeURIComponent(text.substring(0, 20) + username))).substring(0, 15);
-    
-    if (processedPosts.has(postId)) return;
-    processedPosts.add(postId);
-    
-    console.log(\`[X-Analyzer] Sending post by \${username} to backend...\`);
-    
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        postId: postId,
-        username: username,
-        text: text,
-        timestamp: Date.now()
-      })
-    });
-    
-    const responseText = await response.text();
-    let data;
-    try {
-      data = JSON.parse(responseText);
-    } catch (parseError) {
-      postElement.style.borderLeft = "4px solid #ef4444";
-      return;
-    }
-    
-    if (response.ok) {
-      postElement.style.borderLeft = "4px solid #3b82f6";
-    } else {
-      postElement.style.borderLeft = "4px solid #ef4444";
-    }
-    
-  } catch (err) {
-    console.error("[X-Analyzer] Fetch error:", err);
-  }
-}
-
-async function scanPosts() {
-  const posts = document.querySelectorAll('[data-testid="tweet"]');
-  if (posts.length === 0) return;
-  
-  for (const post of posts) {
-    await analyzePost(post);
-    await new Promise(resolve => setTimeout(resolve, 500));
-  }
-}
-
-async function loop() {
-  await scanPosts();
-  window.scrollBy(0, 800);
-  setTimeout(loop, 5000);
-}
-loop();
-console.log("[X-Analyzer] Extension Loaded! Target API:", API_URL);`}
-                    </pre>
-                  </div>
+                  <button onClick={onLogout} className="btn-quant-bear w-full py-3 rounded-lg font-bold tracking-[0.2em] text-xs">TERMINATE LOGON</button>
                 </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Data Grid */}
-        <div className="bg-neutral-900/50 backdrop-blur-xl rounded-2xl border border-neutral-800/50 shadow-2xl overflow-hidden flex flex-col">
-          <div className="p-5 border-b border-neutral-800/50 flex justify-between items-center bg-neutral-900/80">
-            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-              <Zap className="w-5 h-5 text-blue-400" />
-              Live Intel Feed
-            </h2>
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500"></span>
-              </span>
-              <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-                {posts.length} Records
-              </span>
-            </div>
-          </div>
-          
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-neutral-950/50 text-neutral-400 border-b border-neutral-800/50 uppercase tracking-wider text-xs font-semibold">
-                <tr>
-                  <th className="px-6 py-4">Time</th>
-                  <th className="px-6 py-4">Author</th>
-                  <th className="px-6 py-4 w-full min-w-[300px]">Post Content</th>
-                  <th className="px-6 py-4">Ticker</th>
-                  <th className="px-6 py-4">Sentiment</th>
-                  <th className="px-6 py-4">Validity</th>
-                  <th className="px-6 py-4">Region</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-800/50">
-                <AnimatePresence>
-                  {posts.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-16 text-center text-neutral-500">
-                        {loading ? (
-                          <div className="flex flex-col items-center gap-3">
-                            <RefreshCw className="w-6 h-6 animate-spin text-blue-500/50" />
-                            <span>Loading database...</span>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col items-center gap-2">
-                            <Activity className="w-8 h-8 text-neutral-700 mb-2" />
-                            <span>No posts analyzed yet.</span>
-                            <span className="text-xs text-neutral-600">Install the extension and browse X.com to start collecting data.</span>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ) : (
-                    posts.map((post) => (
-                      <motion.tr 
-                        key={post.postId}
-                        initial={{ opacity: 0, y: -10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        className="hover:bg-neutral-800/30 transition-colors group"
-                      >
-                        <td className="px-6 py-4 text-neutral-500 font-mono text-xs">
-                          {new Date(post.timestamp).toLocaleTimeString([], { hour12: false })}
-                        </td>
-                        <td className="px-6 py-4 font-medium text-neutral-200">
-                          {post.username}
-                        </td>
-                        <td className="px-6 py-4 text-neutral-400 whitespace-normal">
-                          <div className="line-clamp-2 text-sm leading-relaxed" title={post.text}>{post.text}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-neutral-800 text-neutral-300 border border-neutral-700 group-hover:border-neutral-600 transition-colors">
-                            {post.ticker !== 'NONE' ? '$' + post.ticker : 'NONE'}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <SentimentBadge sentiment={post.sentiment} />
-                        </td>
-                        <td className="px-6 py-4">
-                          <ValidityBar score={post.financialValidity} />
-                        </td>
-                        <td className="px-6 py-4 text-neutral-500 flex items-center gap-1.5 text-xs uppercase tracking-wider">
-                          <Globe className="w-3.5 h-3.5 text-neutral-600" />
-                          {post.region}
-                        </td>
-                      </motion.tr>
-                    ))
-                  )}
-                </AnimatePresence>
-              </tbody>
-            </table>
-          </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-        
-        {/* API Documentation */}
-        <div className="bg-neutral-900/30 p-6 rounded-2xl border border-neutral-800/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-sm font-semibold text-neutral-300">Public API Access</h2>
-            <p className="text-xs text-neutral-500 mt-1">Access the analyzed database programmatically.</p>
-          </div>
-          <div className="bg-black/40 rounded-lg p-3 flex items-center gap-4 border border-neutral-800/50">
-            <code className="text-emerald-400/90 text-xs font-mono">
-              GET {window.location.origin}/api/posts
-            </code>
-            <a 
-              href="/api/posts" 
-              target="_blank" 
-              rel="noreferrer"
-              className="text-neutral-500 hover:text-white transition-colors"
-            >
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-        </div>
-
-      </div>
+      </main>
     </div>
   );
 }
 
 // Helper Components
-
-function StatCard({ title, value, icon, trend, trendUp, color = 'blue' }: { title: string, value: string, icon: React.ReactNode, trend: string, trendUp: boolean, color?: 'blue' | 'emerald' | 'rose' | 'amber' }) {
+function NavBtn({ icon, label, active, onClick, collapsed }: { icon: any, label: string, active: boolean, onClick: () => void, collapsed: boolean }) {
   return (
-    <div className="bg-neutral-900/50 backdrop-blur-xl p-5 rounded-2xl border border-neutral-800/50 shadow-lg flex flex-col justify-between relative overflow-hidden group">
-      <div className="absolute -right-6 -top-6 w-24 h-24 bg-gradient-to-br from-white/5 to-transparent rounded-full blur-2xl group-hover:bg-white/10 transition-all duration-500"></div>
-      <div className="flex justify-between items-start mb-4 relative z-10">
-        <h3 className="text-sm font-medium text-neutral-400">{title}</h3>
-        <div className="p-2 bg-neutral-800/50 rounded-lg border border-neutral-700/50">
-          {icon}
-        </div>
-      </div>
-      <div className="relative z-10">
-        <div className="text-3xl font-bold text-white font-mono tracking-tight">{value}</div>
-        <div className="flex items-center gap-1.5 mt-2">
-          {trendUp ? (
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-          ) : (
-            <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
-          )}
-          <span className="text-xs text-neutral-500 font-medium">{trend}</span>
-        </div>
-      </div>
+    <button
+      onClick={onClick}
+      className={`w-full flex items-center gap-4 px-4 py-3 rounded-xl transition-all group border ${
+        active 
+          ? 'bg-gold/10 border-gold/30 text-gold shadow-[0_0_15px_rgba(197,160,89,0.05)]' 
+          : 'bg-transparent border-transparent text-neu hover:text-white hover:bg-white/5'
+      }`}
+    >
+      <div className={`${active ? 'text-gold' : 'text-neu group-hover:text-gold/50'} transition-colors shrink-0`}>{icon}</div>
+      {!collapsed && <span className="text-[12px] font-bold tracking-tight">{label}</span>}
+    </button>
+  );
+}
+
+function StatusItem({ icon, label, active }: { icon: any, label: string, active: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className={`${active ? 'text-bull' : 'text-neu'} transition-colors`}>{icon}</div>
+      <span className="text-[9px] font-bold text-neu uppercase tracking-[0.1em]">{label}</span>
+      <div className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-bull shadow-[0_0_8px_var(--color-bull)]' : 'bg-neu/20'}`} />
     </div>
   );
 }
 
-function SentimentBadge({ sentiment }: { sentiment: 'buy' | 'sell' | 'hold' }) {
-  if (sentiment === 'buy') {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase tracking-wider shadow-[0_0_10px_rgba(52,211,153,0.1)]">
-        <TrendingUp className="w-3.5 h-3.5" /> BUY
-      </span>
-    );
-  }
-  if (sentiment === 'sell') {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 uppercase tracking-wider shadow-[0_0_10px_rgba(251,113,133,0.1)]">
-        <TrendingDown className="w-3.5 h-3.5" /> SELL
-      </span>
-    );
-  }
+function KPICard({ title, value, sub, icon, color = 'gold' }: { title: string, value: string, sub: string, icon: any, color?: 'gold' | 'bull' | 'bear' }) {
+  const colorHash: any = { gold: 'text-gold', bull: 'text-bull', bear: 'text-bear' };
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-neutral-500/10 text-neutral-400 border border-neutral-500/20 uppercase tracking-wider">
-      <Minus className="w-3.5 h-3.5" /> HOLD
-    </span>
-  );
-}
-
-function ValidityBar({ score }: { score: number }) {
-  let colorClass = 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.5)]';
-  if (score > 70) colorClass = 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]';
-  else if (score > 40) colorClass = 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]';
-
-  return (
-    <div className="flex items-center gap-3">
-      <div className="w-20 h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-        <motion.div 
-          initial={{ width: 0 }}
-          animate={{ width: `${score}%` }}
-          transition={{ duration: 1, ease: "easeOut" }}
-          className={`h-full rounded-full ${colorClass}`}
-        />
+    <div className="card-quant p-6 group">
+      <div className="flex justify-between items-start mb-4">
+        <span className="text-[9px] text-neu font-bold uppercase tracking-widest">{title}</span>
+        <div className="p-2 rounded-lg bg-white/5 border border-white/5 group-hover:border-gold/20 transition-colors">{icon}</div>
       </div>
-      <span className="text-xs font-mono font-medium text-neutral-400 w-6 text-right">{score}</span>
+      <div className={`text-3xl font-bold font-mono tracking-tighter mb-1 ${colorHash[color]}`}>{value}</div>
+      <div className="text-[9px] text-neu/50 uppercase tracking-wider">{sub}</div>
     </div>
   );
 }
+
+function PostRow({ post, highlighted }: { post: Post, highlighted: boolean }) {
+  return (
+    <tr className={`transition-all duration-300 border-l-2 ${
+      highlighted ? 'bg-gold/5 border-gold animate-pulse text-white' : 'hover:bg-white/5 border-transparent text-neu'
+    }`}>
+      <td className="px-6 py-4 font-mono text-[10px] opacity-40">
+        <span className="text-[10px] text-neu font-mono uppercase tracking-wider opacity-60">
+          {new Date(Number(post.timestamp)).toLocaleString(undefined, { 
+            month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true 
+          })}
+        </span>
+      </td>
+      <td className="px-6 py-4 font-bold text-white/80">{post.username}</td>
+      <td className="px-6 py-4 whitespace-normal">
+        <div className="line-clamp-2 leading-relaxed" title={post.text}>{post.text}</div>
+      </td>
+      <td className="px-6 py-4">
+        <span className="px-2 py-0.5 rounded border border-white/5 text-[9px] font-bold uppercase tracking-wider bg-white/5">{post.category}</span>
+      </td>
+      <td className="px-6 py-4 font-mono text-neu/60">{Number(post.views || 0).toLocaleString()}</td>
+      <td className="px-6 py-4 font-mono text-neu/60">{Number(post.likes || 0).toLocaleString()}</td>
+      <td className="px-6 py-4">
+        <span className="text-gold font-bold">{post.ticker !== 'NONE' ? `$${post.ticker}` : '—'}</span>
+      </td>
+    </tr>
+  );
+}
+
