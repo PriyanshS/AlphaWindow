@@ -1,7 +1,7 @@
 # AlphaWindow | Personal Research Assistant
 
 <div align="center">
-  <img src="file:///home/piyansh46/.gemini/antigravity/brain/9c647cd1-3577-4176-9bf2-3818a609ff21/alpha_window_extension_icon_128x128_1775294167808.png" width="128" height="128" />
+  <img src="alpha-window-extension/icons/icon128.png" width="128" height="128" />
   <br />
   <h3>Professional Intelligence & Knowledge Management</h3>
 </div>
@@ -90,5 +90,3 @@ This provides a "Green/Red" report on your Node, Database, and Intelligence stat
 > **Performance Mode**: For maximum analysis speed, ensure your GPU has at least 4GB of VRAM available for the Ollama inference pipeline.
 
 ---
-
-© 2024 AlphaWindow | Professional Intelligence Suite
