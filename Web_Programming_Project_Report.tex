@@ -1,0 +1,549 @@
+\documentclass[12pt,a4paper]{article}
+
+% ─── Packages ────────────────────────────────────────────────────────────────
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tabularx}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+
+
+\definecolor{colNotes}{RGB}{46,160,90}       % green
+\definecolor{alphablue}{RGB}{30,100,200}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.94}
+
+% ─── Code Listing Style ───────────────────────────────────────────────────────
+\lstdefinestyle{jsstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{alphablue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    language=JavaScript,
+    frame=single,
+    rulecolor=\color{black!30}
+}
+
+% ─── Section Formatting ───────────────────────────────────────────────────────
+\titleformat{\section}{\large\bfseries\color{alphablue}}{}{0em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+
+% ─── Header / Footer ─────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{AlphaWindow | Web Programming Project Report}
+\lhead{SVKM's NMIMS, Indore}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ─── Hyperlink Setup ─────────────────────────────────────────────────────────
+\hypersetup{colorlinks=true,linkcolor=alphablue,urlcolor=alphablue}
+
+
+% ═════════════════════════════════════════════════════════════════════════════
+\begin{document}
+\onehalfspacing
+
+% ─── Title Page ──────────────────────────────────────────────────────────────
+\begin{titlepage}
+    \centering
+    \vspace*{0.5cm}
+    {\Large \textbf{SVKM's NMIMS}}\\[0.3cm]
+    {\large School of Technology Management \& Engineering, Indore}\\[0.2cm]
+    {\large A.Y. 2025 -- 26}\\[0.5cm]
+    \rule{\linewidth}{0.5pt}\\[0.3cm]
+    {\LARGE \textbf{Course: Web Programming}}\\[0.2cm]
+    {\LARGE \textbf{Project Report}}\\[0.3cm]
+    \rule{\linewidth}{0.5pt}\\[1cm]
+
+    \begin{tabular}{ll}
+        \textbf{Program}             & : BTECH CE \\[0.3cm]
+        \textbf{Semester}            & : IV \\[0.3cm]
+        \textbf{Name of the Project} & : AlphaWindow --- Personal Intelligence Platform \\
+    \end{tabular}
+
+    \vspace{1.5cm}
+    {\large \textbf{Details of Project Members}}\\[0.5cm]
+    \begin{tabular}{|c|c|c|}
+        \hline
+        \textbf{Batch} & \textbf{Roll No.} & \textbf{Name} \\
+        \hline
+        B2 & F153 & Bria Jain \\
+        \hline
+        B2 & F081 & Shraddha Holikatti \\
+        \hline
+        B2 & F053 & Subhi Shrivastava \\
+        \hline
+        B2 & F156 & Priyansh Saxena \\
+        \hline
+    \end{tabular}
+
+    \vspace{1cm}
+    \textbf{Date of Submission:} April 8, 2026
+
+    \vspace{1.5cm}
+    {\large \textbf{Contribution of each Project Member}}\\[0.5cm]
+    \begin{tabular}{|c|l|p{7cm}|}
+        \hline
+        \textbf{Roll No.} & \textbf{Name} & \textbf{Contribution} \\
+        \hline
+        F153 & Bria Jain & Frontend dashboard development, state management, UI components \\
+        \hline
+        F081 & Shraddha Holikatti & Backend API (Express.js), Chrome Extension, AI integration (Ollama) \\
+        \hline
+        F053 & Subhi Shrivastava & Vault module development, Markdown rendering, project report \\
+        \hline
+        F156 & Priyansh Saxena & Full-stack system architecture, AI pipeline design, system deployment \\
+        \hline
+    \end{tabular}
+
+    \vspace{1cm}
+    \textbf{GitHub Link:} \url{https://github.com/PriyanshS/AlphaWindow}
+\end{titlepage}
+
+
+
+
+% ─── Internal Title Page ─────────────────────────────────────────────────────
+\newpage
+\begin{center}
+    {\LARGE \textbf{AlphaWindow}}\\[0.3cm]
+    {\large Personal Research Intelligence Platform}\\[0.5cm]
+    \textit{by}\\[0.3cm]
+    Bria Jain, Shraddha Holikatti, Subhi Shrivastava, Priyansh Saxena\\[1cm]
+    \textbf{Course: Web Programming}\\
+    \textbf{AY:} 2025--26
+\end{center}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ═════════════════════════════════════════════════════════════════════════════
+\section{I.\ Storyline}
+
+\subsection{Background \& Motivation}
+In the age of information overload, professionals, researchers, and market analysts are overwhelmed by the sheer volume of social media signals produced every minute on platforms such as X (formerly Twitter). There is no structured, private, and intelligent system that captures this raw data, classifies it, and makes it queryable in real-time without relying on expensive third-party APIs or cloud dependencies.
+
+\textbf{AlphaWindow} was conceived to solve this problem. It is a \textit{local-first}, \textit{AI-augmented} intelligence platform that transforms raw social fragments from X into a structured, searchable, and analytically rich knowledge base---stored entirely in a privately-hosted PostgreSQL database.
+
+\subsection{System Overview}
+The platform operates as a \textbf{quad-layered intelligence stack}:
+\begin{enumerate}
+    \item \textbf{Ingestion Layer} --- A Chrome Extension (Manifest V3) that auto-scrapes posts from the X timeline, extracting text, username, post ID, likes, views, and comment counts.
+    \item \textbf{Processing Layer} --- An Express.js/TypeScript backend that deduplicates incoming data using PostgreSQL \texttt{ON CONFLICT} and routes each new post through a local AI model.
+    \item \textbf{Intelligence Layer} --- A locally-hosted \textbf{Ollama} instance running \textbf{Qwen 2.5 (1.5B)} that performs zero-cost categorization (Finance, Defense, Technology, etc.), sentiment scoring (Bull/Bear/Hold), and confidence estimation (0--100\%).
+    \item \textbf{Storage Layer} --- A \textbf{PostgreSQL} database (named \texttt{X}) that serves as the permanent archival backbone for all posts, user accounts, research notes, and uploaded documents.
+\end{enumerate}
+
+\subsection{Core Problem Statement}
+\begin{itemize}
+    \item Users manually sift through hundreds of tweets, unable to filter by topic or sentiment automatically.
+    \item No unified workspace exists to correlate social media signals with private research documents.
+    \item Existing analytics platforms are cloud-dependent, costly, and compromise data ownership.
+\end{itemize}
+\textbf{AlphaWindow} solves all three: it captures, classifies, stores, and surfaces intelligence entirely on local hardware with no external API costs.
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\newpage
+\section{II.\ Components of Web Architecture}
+
+The AlphaWindow platform is built using a modern, decoupled web architecture that ensures scalability, real-time data flow, and a seamless user experience.
+
+\subsection{1. Frontend Layer (React \& Vite)}
+The user interface is a Single Page Application (SPA) built with \textbf{React 19} and \textbf{Vite}.
+\begin{itemize}[noitemsep]
+    \item \textbf{State Management:} Uses React Hooks (\texttt{useState}, \texttt{useEffect}) for local state and data synchronization.
+    \item \textbf{Styling:} \textbf{Tailwind CSS} provides a utility-first approach for the "Intelligence Feed" and "Vault" modules.
+    \item \textbf{Icons:} \textbf{Lucide-React} is used for consistent, scalable vector iconography.
+\end{itemize}
+
+\subsection{2. Backend Layer (Node.js \& Express)}
+The server-side logic is implemented in \textbf{TypeScript} using the \textbf{Express.js} framework.
+\begin{itemize}[noitemsep]
+    \item \textbf{RESTful API:} Exposes endpoints for data ingestion, user authentication, and research retrieval.
+    \item \textbf{Authentication:} Implements \textbf{JWT (JSON Web Tokens)} for stateless, secure session management.
+    \item \textbf{Middleware:} Uses \textbf{CORS} for cross-origin extension communication and \textbf{Multer} for handling file uploads.
+\end{itemize}
+
+\subsection{3. Ingestion Layer (Chrome Extension)}
+A custom-built Chrome Extension serves as the primary data producer.
+\begin{itemize}[noitemsep]
+    \item \textbf{Manifest V3:} Complies with the latest Chrome extension standards for security and performance.
+    \item \textbf{Content Scripts:} Injected into \texttt{x.com} to perform real-time DOM scraping of the timeline.
+    \item \textbf{Communication:} Uses the standard Web \texttt{fetch} API to POST scraped fragments to the local Express server.
+\end{itemize}
+
+\subsection{4. Storage \& AI Layer}
+\begin{itemize}[noitemsep]
+    \item \textbf{PostgreSQL:} Acts as the persistent data store for all scraped intelligence and user data.
+    \item \textbf{Ollama (Local AI):} An integrated inference engine running \textbf{Qwen 2.5} provides on-demand categorization and sentiment analysis.
+\end{itemize}
+
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\newpage
+\section{III.\ Chrome Extension Data Ingestion}
+
+The data ingestion layer is a custom-built Chrome Extension that transforms the unstructured X timeline into a machine-readable data stream.
+
+\subsection{1. Manifest V3 Configuration}
+The extension uses the latest \textbf{Manifest V3} standard, ensuring optimal performance and restricted permissions for security.
+\begin{itemize}[noitemsep]
+    \item \textbf{permissions:} Includes \texttt{tabs}, \texttt{activeTab}, and \texttt{scripting}.
+    \item \textbf{host\_permissions:} Granted for \texttt{*://x.com/*} and \texttt{http://localhost:3000/*}.
+\end{itemize}
+
+\subsection{2. Content Script Scraper (\texttt{content.js})}
+The content script is injected into the X.com DOM. It identifies post elements using specific data-test attributes:
+\begin{itemize}
+    \item \textbf{Post Targeting:} Selects elements with \texttt{data-testid="tweet"}.
+    \item \textbf{Attribute Extraction:} Extracts text, username, and native status IDs.
+    \item \textbf{Metric Parsing:} A regex-based parser handles X's engagement strings (e.g., converting "1.2K" to 1200).
+\end{itemize}
+
+\subsection{3. Implementation Logic (High-Level)}
+The scraper follows a continuous \textbf{Scan-POST-Scroll} loop:
+\begin{enumerate}
+    \item \textbf{Scan:} Identify all posts currently visible in the viewport.
+    \item \textbf{Deduplicate:} Maintain a local \texttt{Set()} of processed \texttt{postId}s to avoid redundant API calls.
+    \item \textbf{Analyze:} For each new post, extract metadata and transmit it to the backend via \texttt{fetch()}.
+    \item \textbf{Scroll:} Programmatically scroll the window down to trigger X's lazy-loading.
+\end{enumerate}
+
+\subsection{4. Cross-Origin Communication (CORS)}
+Since the extension runs in the context of \texttt{x.com} but communicates with \texttt{localhost}, it performs a **Cross-Origin request**. The Express backend is configured with specific headers to permit these requests from the extension's environment.
+
+
+
+
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\newpage
+\section{IV.\ REST API \& Backend Design}
+
+The backend acts as the central orchestrator, managing data persistence, AI analysis, and authenticated client requests.
+
+\subsection{1. REST API Endpoints}
+The Express server exposes the following primary endpoints:
+\begin{itemize}[noitemsep]
+    \item \texttt{POST /api/analyze} --- Entry point for the Chrome Extension to submit scraped posts.
+    \item \texttt{GET /api/posts} --- Fetches the global intelligence feed for the dashboard.
+    \item \texttt{POST /api/auth/register \& /api/auth/login} --- Handles user identity and session issuance.
+    \item \texttt{GET /api/notes \& POST /api/notes} --- Manages research notes for the Vault module.
+    \item \texttt{POST /api/ai/query} --- Executes the RAG (Retrieval-Augmented Generation) pipeline for AI research.
+\end{itemize}
+
+\subsection{2. Secure Session Management (JWT)}
+Authentication is implemented using \textbf{JSON Web Tokens (JWT)}.
+\begin{enumerate}
+    \item Upon login, the server signs a payload containing the user's ID and username.
+    \item The client stores this token and includes it in the \texttt{Authorization: Bearer <token>} header for all subsequent requests.
+    \item Middleware on protected routes verifies the signature before allowing access, ensuring a stateless yet secure architecture.
+\end{enumerate}
+
+\subsection{3. Retrieval-Augmented Generation (RAG) Architecture}
+The backend implements a sophisticated multi-layer retrieval system to ground AI answers in real data:
+\begin{itemize}[noitemsep]
+    \item \textbf{Keyword Extraction:} Parses the user's natural language query for stock tickers and key topics.
+    \item \textbf{SQL Retrieval:} Fetches relevant post fragments and uploaded documents from PostgreSQL.
+    \item \textbf{Context Injections:} Injects these fragments into a prompt template for the local Ollama model.
+    \item \textbf{Synthesis:} The LLM generates a tactical intelligence report based strictly on the provided context.
+\end{itemize}
+
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\newpage
+\section{V.\ Modern Frontend Implementation}
+
+The user interface is designed as an intelligence cockpit, prioritizing information density and real-time responsiveness.
+
+\subsection{1. Component-Based Architecture (React)}
+The frontend is built using a modular component design in React:
+\begin{itemize}[noitemsep]
+    \item \textbf{High-Level Modules:} Dashboard, Vault, RAG Model, and Landing.
+    \item \textbf{Reusable UI Components:} \texttt{PostCard}, \texttt{CategoryBadge}, \texttt{SentimentIndicator}, and \texttt{LoadingSkeleton}.
+    \item \textbf{Routing:} Uses a minimalist conditional rendering pattern based on the authenticated session state.
+\end{itemize}
+
+\subsection{2. State Management \& Performance}
+To handle the high volume of incoming posts, several React optimization techniques are employed:
+\begin{itemize}[noitemsep]
+    \item \textbf{\texttt{useState} \& \texttt{useEffect}:} Manages the global feed's lifecycle, fetching the latest 1,000 posts every session.
+    \item \textbf{Vite HMR:} Enables ultra-fast Developer Experience (DX) with Hot Module Replacement.
+    \item \textbf{Tailwind Overlays:} The UI uses relative positioning and z-index layers to create a "cockpit" aesthetic (e.g., the AI Assistant overlay).
+\end{itemize}
+
+\subsection{3. Client-Side Authentication Flow}
+The frontend implements a robust login/gatekeeper logic:
+\begin{enumerate}
+    \item The Landing page captures credentials and transmits them to \texttt{/api/auth/login}.
+    \item Upon receiving a valid JWT, the token is stored in the browser's \texttt{localStorage}.
+    \item A global \texttt{checkAuth()} function runs on mount, verifying the token and redirecting the user to the dashboard if authorized.
+    \item All outgoing API calls automatically attach the stored token to the \texttt{Authorization} header.
+\end{enumerate}
+
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\newpage
+\section{VI.\ Key Web Implementation Details}
+
+This section highlights the core logic that powers the real-time data ingestion and intelligence processing.
+
+\subsection{1. Chrome Extension: Data Extraction (\texttt{content.js})}
+The extension identifies post elements on X.com and extracts metadata for transmission.
+
+\begin{lstlisting}[style=jsstyle, caption=Post Extraction and Transmission Loop]
+async function analyzePost(postElement) {
+  const text = postElement.querySelector('[data-testid="tweetText"]')?.innerText;
+  const user = postElement.querySelector('[data-testid="User-Name"]')?.innerText;
+  const postId = extractPostId(postElement); // Custom helper
+
+  if (!text || processedPosts.has(postId)) return;
+  processedPosts.add(postId);
+
+  // Send to local Express backend
+  await fetch("http://localhost:3000/api/analyze", {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postId, username: user, text, timestamp: Date.now() })
+  });
+}
+\end{lstlisting}
+
+\subsection{2. Backend: Ingestion Controller (\texttt{server.ts})}
+The Express server receives the post, handles deduplication, and routes it to the AI for analysis.
+
+\begin{lstlisting}[style=jsstyle, caption=Server-Side Ingestion and AI Routing]
+server.post('/api/analyze', async (req, res) => {
+  const { postId, text, username } = req.body;
+
+  // Check for existing post to skip redundant AI calls
+  const existing = await pool.query('SELECT * FROM posts WHERE "postId" = $1', [postId]);
+
+  if (existing.rows.length === 0) {
+    // Only analyze truly new posts
+    const analysis = await ollama.analyze(text);
+    await savePostToDb({ ...req.body, ...analysis });
+  } else {
+    // Refresh engagement metrics only
+    await refreshMetrics(postId, req.body);
+  }
+
+  res.json({ success: true });
+});
+\end{lstlisting}
+
+\subsection{3. Frontend: Protected API Interceptor}
+To simplify authenticated requests, a shared fetch wrapper is used.
+
+\begin{lstlisting}[style=jsstyle, caption=Authenticated Fetch Pattern]
+const apiFetch = async (url, options = {}) => {
+  const token = localStorage.getItem('token');
+  const headers = {
+    ...options.headers,
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  };
+  return fetch(url, { ...options, headers });
+};
+\end{lstlisting}
+
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{VII.\ Project Demonstration}
+
+\subsection{Tools, Software, and Libraries Used}
+
+\begin{longtable}{|l|l|p{5.5cm}|}
+    \hline
+    \textbf{Tool / Library} & \textbf{Version} & \textbf{Purpose} \\
+    \hline
+    PostgreSQL         & 15      & Primary RDBMS, all data storage \\
+    \hline
+    Node.js / TypeScript & v20 / 5.8 & Backend runtime, type safety \\
+    \hline
+    Express.js         & 4.21    & REST API framework \\
+    \hline
+    pg (node-postgres) & 8.11    & Connection pooling to PostgreSQL \\
+    \hline
+    React + Vite       & 19 / 6.2 & Frontend SPA \\
+    \hline
+    Ollama + Qwen 2.5  & 1.5B    & Local AI inference (zero API cost) \\
+    \hline
+    Chrome Extension (MV3) & ---  & Auto-scraper for X.com timeline \\
+    \hline
+    bcryptjs           & 3.0     & Secure password hashing \\
+    \hline
+    jsonwebtoken       & 9.0     & JWT session tokens \\
+    \hline
+    multer             & 2.1     & Multipart file upload (PDF/MD) \\
+    \hline
+    pdf-parse          & 2.4     & Text extraction from PDF files \\
+    \hline
+    Tailwind CSS       & 4.1     & UI styling \\
+    \hline
+    lucide-react       & 0.546   & Icon library \\
+    \hline
+\end{longtable}
+
+
+\subsection{Dashboard Modules}
+
+\subsubsection{1. Landing / Auth Page}
+Sign-in UI. Credentials checked against the \texttt{users} table using \texttt{bcrypt.compare()}. A JWT token (24h expiry) is issued and stored client-side to gate protected routes.
+
+\subsubsection{2. Intelligence Feed (Dashboard)}
+Calls \texttt{GET /api/posts} (Query 11). Posts are rendered as cards with color-coded category badges, sentiment indicators (Bull/Bear/Hold), confidence percentages, and engagement metrics. The user can re-sort by Timestamp, Views, or Likes.
+
+\begin{figure}[H]
+  \centering
+    \includegraphics[width=0.95\linewidth]{dashboard.png}
+  \caption{AlphaWindow Intelligence Feed --- Main Dashboard}
+  \label{fig:dashboard}
+\end{figure}
+
+\subsubsection{3. Vault (Research Notes)}
+Calls Queries 15--18. A personal markdown note editor scoped to the authenticated user. Notes persist across sessions via the \texttt{notes} table.
+
+\begin{figure}[H]
+  \centering
+    \includegraphics[width=0.95\linewidth]{vault.png}
+  \caption{AlphaWindow Vault --- Research Notes Module}
+  \label{fig:vault}
+\end{figure}
+
+\subsubsection{4. Backend Controller (Ollama Integration)}
+The server acts as a bridge between the extension and the local AI. It uses the \texttt{fetch} API to communicate with the Ollama service on port 11434, passing the post text and receiving a structured JSON response for classification.
+
+\subsubsection{5. AI Research Analyst (RAG)}
+Calls Queries 22--26. The user types a natural language question; the backend performs multi-layer SQL retrieval then injects the results into a Qwen 2.5 prompt for synthesis and returns a tactical intelligence report.
+
+\begin{figure}[H]
+  \centering
+    \includegraphics[width=0.95\linewidth]{model.png}
+  \caption{AlphaWindow AI Research Analyst --- Local RAG Model Interface}
+  \label{fig:model}
+\end{figure}
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{VIII.\ Self-Learning Beyond Classroom}
+
+\subsubsection{1. Chrome Extension Content Scripts}
+Learned to bridge the gap between a static extension and a dynamic web page like X.com. This required understanding DOM lifecycle events and using \texttt{MutationObserver} (or polling loops) to detect lazy-loaded content.
+
+\subsubsection{2. JWT Stateless Authentication}
+Implemented a custom auth layer using \texttt{jsonwebtoken}. Unlike session-based auth, JWT allows the server to remain stateless, which is critical for handling high-frequency requests from the extension.
+
+\subsubsection{3. CORS \& Pre-flight Requests}
+Encountered and resolved Cross-Origin Resource Sharing (CORS) blocks. Learned to configure Express headers to allow specific origins and handle \texttt{OPTIONS} pre-flight requests from the browser.
+
+\subsubsection{4. Async/Await \& Non-Blocking I/O}
+Mastered the use of asynchronous programming in Node.js to ensure that slow AI inference calls (Ollama) do not block the main event loop, allowing the server to handle multiple extension updates concurrently.
+
+\subsubsection{5. Retrieval-Augmented Generation (RAG)}
+Built a full-stack RAG pipeline: from frontend query capture through backend SQL retrieval to final AI synthesis. This taught us how to use structured database records as an "external memory" for LLMs.
+
+\subsubsection{6. Manifest V3 Standards}
+Navigated the transition to Manifest V3, which mandates the use of service workers and declarative net requests, representing the modern standard for browser-based tool development.
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{IX.\ Learning from the Project}
+
+\begin{enumerate}
+    \item \textbf{Applied DBMS Theory:} Every classroom concept---ER modeling, normalization, DDL/DML/DCL---was applied to a live running system, making abstract theory concrete.
+
+    \item \textbf{Parameterized Queries Prevent SQL Injection:} Every query in \texttt{server.ts} uses \texttt{\$1}, \texttt{\$2} placeholders (not string concatenation), teaching us that security must be built into data access---not added later.
+
+    \item \textbf{Data Types Matter at Scale:} Choosing \texttt{BIGINT} for \texttt{timestamp} (X uses 13-digit Unix millisecond epochs) vs.\ \texttt{INTEGER} was a critical decision. An \texttt{INTEGER} would overflow for any post after 2038.
+
+    \item \textbf{Indexes are Not Optional:} Without the index on \texttt{timestamp} (Query 6), fetching 1,000 posts \texttt{ORDER BY timestamp DESC} performs a full sequential scan on a table that can hold tens of thousands of rows.
+
+    \item \textbf{ON DELETE CASCADE Simplifies Application Logic:} By declaring \texttt{REFERENCES users(id) ON DELETE CASCADE} on \texttt{notes} and \texttt{sources}, deleting a user automatically removes all their data---no extra application-level cleanup required.
+
+    \item \textbf{Separation of Concerns:} The Chrome Extension only ingests; the Express backend only processes and routes; PostgreSQL only persists. This layering made debugging individual failures straightforward.
+\end{enumerate}
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{X.\ Challenges Faced}
+
+\begin{enumerate}
+    \item \textbf{Duplicate Ingestion:} The Chrome Extension runs in a continuous 5-second loop, re-encountering the same posts. Without the UPSERT pattern (Query 10), the \texttt{posts} table would accumulate millions of duplicates within hours.
+
+    \item \textbf{Live Schema Evolution:} Adding \texttt{category} and \texttt{confidence} columns after the table already had thousands of rows required the \texttt{IF NOT EXISTS} guard (Query 5) to run safely on startup without failing if columns already existed.
+
+    \item \textbf{Type Coercion from JavaScript:} The Extension sends all values as strings via JSON. PostgreSQL's strict typing rejected \texttt{'15000'} for an \texttt{INTEGER} column. The backend wraps all numeric fields in explicit \texttt{Number()} casts before binding them.
+
+    \item \textbf{AI Latency Bottleneck:} The Qwen 2.5 model takes 1--3 seconds per post. Running it on every incoming request was too slow. The solution was Query 9 (existence check): if the post is already in the database, skip the AI call and reuse stored results.
+
+    \item \textbf{Cross-Origin CORS Blocking:} Chrome blocked the Extension's cross-origin \texttt{fetch} to \texttt{localhost:3000}. Fixing it required both configuring the \texttt{cors} middleware AND manually setting \texttt{Access-Control-Allow-Origin: *} headers as a fallback on every Express route.
+
+    \item \textbf{CommonJS/ESM Module Conflict:} The \texttt{pdf-parse} library (CommonJS) conflicts with \texttt{"type": "module"} in \texttt{package.json} (ESM). Resolution required using \texttt{createRequire(import.meta.url)} to create a local \texttt{require} function that bridges the two module systems.
+\end{enumerate}
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{XI.\ Conclusion}
+
+AlphaWindow demonstrates that a well-designed relational database is the foundation of any intelligent application. The project went far beyond standard CRUD---it delivered a production-grade, AI-augmented intelligence platform backed entirely by PostgreSQL running on local hardware.
+
+\textbf{Key Takeaways:}
+\begin{itemize}
+    \item A normalized schema with proper constraints (\texttt{UNIQUE}, \texttt{FOREIGN KEY}, \texttt{NOT NULL}, \texttt{ON CONFLICT}) prevents data corruption at the most reliable layer of the stack.
+    \item Indexes are not premature optimization---they are baseline requirements for latency-sensitive queries on large tables.
+    \item Modern full-stack applications are tightly coupled to their database design. A poorly-modeled schema propagates complexity upward into every application layer.
+    \item Local AI (Ollama + Qwen 2.5) paired with a local SQL database can replicate cloud-native analytics platforms at zero recurring cost and with complete data sovereignty.
+    \item The 26 queries in this report cover the full spectrum of SQL operations: DDL, DML, constraints, indexes, dynamic metadata queries, UPSERT, and multi-layer \texttt{ILIKE} search---skills directly taught in this course and now deployed in a real system.
+\end{itemize}
+
+\textit{Data is only valuable when it is structured, stored, and made queryable.}
+
+% ═════════════════════════════════════════════════════════════════════════════
+\end{document}

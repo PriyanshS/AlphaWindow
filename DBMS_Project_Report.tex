@@ -1,0 +1,790 @@
+\documentclass[12pt,a4paper]{article}
+
+% ─── Packages ────────────────────────────────────────────────────────────────
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tabularx}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+
+
+\definecolor{colNotes}{RGB}{46,160,90}       % green
+\definecolor{alphablue}{RGB}{30,100,200}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.94}
+
+% ─── Code Listing Style ───────────────────────────────────────────────────────
+\lstdefinestyle{sqlstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{alphablue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    language=SQL,
+    frame=single,
+    rulecolor=\color{black!30},
+    morekeywords={SERIAL,VARCHAR,BIGINT,ILIKE,RETURNING,CONFLICT,EXCLUDED,PARTITION,OVER,IF,EXISTS,REFERENCES,CASCADE,UNIQUE}
+}
+
+% ─── Section Formatting ───────────────────────────────────────────────────────
+\titleformat{\section}{\large\bfseries\color{alphablue}}{}{0em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+
+% ─── Header / Footer ─────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{AlphaWindow | DBMS Project Report}
+\lhead{SVKM's NMIMS, Indore}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ─── Hyperlink Setup ─────────────────────────────────────────────────────────
+\hypersetup{colorlinks=true,linkcolor=alphablue,urlcolor=alphablue}
+
+
+% ═════════════════════════════════════════════════════════════════════════════
+\begin{document}
+\onehalfspacing
+
+% ─── Title Page ──────────────────────────────────────────────────────────────
+\begin{titlepage}
+    \centering
+    \vspace*{0.5cm}
+    {\Large \textbf{SVKM's NMIMS}}\\[0.3cm]
+    {\large School of Technology Management \& Engineering, Indore}\\[0.2cm]
+    {\large A.Y. 2025 -- 26}\\[0.5cm]
+    \rule{\linewidth}{0.5pt}\\[0.3cm]
+    {\LARGE \textbf{Course: Database Management Systems}}\\[0.2cm]
+    {\LARGE \textbf{Project Report}}\\[0.3cm]
+    \rule{\linewidth}{0.5pt}\\[1cm]
+
+    \begin{tabular}{ll}
+        \textbf{Program}             & : BTECH CE \\[0.3cm]
+        \textbf{Semester}            & : IV \\[0.3cm]
+        \textbf{Name of the Project} & : AlphaWindow --- Personal Intelligence Platform \\
+    \end{tabular}
+
+    \vspace{1.5cm}
+    {\large \textbf{Details of Project Members}}\\[0.5cm]
+    \begin{tabular}{|c|c|c|}
+        \hline
+        \textbf{Batch} & \textbf{Roll No.} & \textbf{Name} \\
+        \hline
+        B2 & F153 & Bria Jain \\
+        \hline
+        B2 & F081 & Shraddha Holikatti \\
+        \hline
+        B2 & F053 & Subhi Shrivastava \\
+        \hline
+        B2 & F156 & Priyansh Saxena \\
+        \hline
+    \end{tabular}
+
+    \vspace{1cm}
+    \textbf{Date of Submission:} April 8, 2026
+
+    \vspace{1.5cm}
+    {\large \textbf{Contribution of each Project Member}}\\[0.5cm]
+    \begin{tabular}{|c|l|p{7cm}|}
+        \hline
+        \textbf{Roll No.} & \textbf{Name} & \textbf{Contribution} \\
+        \hline
+        F153 & Bria Jain & PostgreSQL schema design, normalization, SQL query development \\
+        \hline
+        F085 & Shraddha Holikatti & Backend API (Express.js), Chrome Extension, AI integration (Ollama) \\
+        \hline
+        F065 & Subhi Shrivastava & Frontend dashboard (React), Vault module, project report \\
+        \hline
+        F156 & Priyansh Saxena & Full-stack system architecture, AI pipeline design, DBMS console \\
+        \hline
+    \end{tabular}
+
+    \vspace{1cm}
+    \textbf{GitHub Link:} \url{https://github.com/PriyanshS/AlphaWindow}
+\end{titlepage}
+
+
+
+% ─── Internal Title Page ─────────────────────────────────────────────────────
+\newpage
+\begin{center}
+    {\LARGE \textbf{AlphaWindow}}\\[0.3cm]
+    {\large Personal Research Intelligence Platform}\\[0.5cm]
+    \textit{by}\\[0.3cm]
+    Bria Jain , Shraddha Holikatti , Subhi Shrivastava , Priyansh Saxena \\[1cm]
+    \textbf{Course:} Database Management Systems (DBMS)\\
+    \textbf{AY:} 2025--26
+\end{center}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ═════════════════════════════════════════════════════════════════════════════
+\section{I.\ Storyline}
+
+\subsection{Background \& Motivation}
+In the age of information overload, professionals, researchers, and market analysts are overwhelmed by the sheer volume of social media signals produced every minute on platforms such as X (formerly Twitter). There is no structured, private, and intelligent system that captures this raw data, classifies it, and makes it queryable in real-time without relying on expensive third-party APIs or cloud dependencies.
+
+\textbf{AlphaWindow} was conceived to solve this problem. It is a \textit{local-first}, \textit{AI-augmented} intelligence platform that transforms raw social fragments from X into a structured, searchable, and analytically rich knowledge base---stored entirely in a privately-hosted PostgreSQL database.
+
+\subsection{System Overview}
+The platform operates as a \textbf{quad-layered intelligence stack}:
+\begin{enumerate}
+    \item \textbf{Ingestion Layer} --- A Chrome Extension (Manifest V3) that auto-scrapes posts from the X timeline, extracting text, username, post ID, likes, views, and comment counts.
+    \item \textbf{Processing Layer} --- An Express.js/TypeScript backend that deduplicates incoming data using PostgreSQL \texttt{ON CONFLICT} and routes each new post through a local AI model.
+    \item \textbf{Intelligence Layer} --- A locally-hosted \textbf{Ollama} instance running \textbf{Qwen 2.5 (1.5B)} that performs zero-cost categorization (Finance, Defense, Technology, etc.), sentiment scoring (Bull/Bear/Hold), and confidence estimation (0--100\%).
+    \item \textbf{Storage Layer} --- A \textbf{PostgreSQL} database (named \texttt{X}) that serves as the permanent archival backbone for all posts, user accounts, research notes, and uploaded documents.
+\end{enumerate}
+
+\subsection{Core Problem Statement}
+\begin{itemize}
+    \item Users manually sift through hundreds of tweets, unable to filter by topic or sentiment automatically.
+    \item No unified workspace exists to correlate social media signals with private research documents.
+    \item Existing analytics platforms are cloud-dependent, costly, and compromise data ownership.
+\end{itemize}
+\textbf{AlphaWindow} solves all three: it captures, classifies, stores, and surfaces intelligence entirely on local hardware with no external API costs.
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{II.\ Components of Database Design}
+
+\subsection{Entity Descriptions}
+
+\subsubsection{Entity 1: users}
+Represents authenticated platform operators.
+\begin{itemize}
+    \item \textbf{Primary Key:} \texttt{id} (SERIAL)
+    \item \textbf{Attributes:} \texttt{username} (VARCHAR 255, UNIQUE, NOT NULL), \texttt{password\_hash} (TEXT, NOT NULL), \texttt{createdAt} (TIMESTAMP, DEFAULT CURRENT\_TIMESTAMP)
+\end{itemize}
+
+\subsubsection{Entity 2: posts}
+Represents a scraped social media fragment from X.
+\begin{itemize}
+    \item \textbf{Primary Key:} \texttt{id} (SERIAL)
+    \item \textbf{Alternate/Unique Key:} \texttt{postId} (VARCHAR 255, UNIQUE) --- native X status ID
+    \item \textbf{Attributes:} \texttt{username}, \texttt{text} (TEXT), \texttt{financialValidity} (INTEGER, default 50), \texttt{region} (VARCHAR, default `Global'), \texttt{ticker} (VARCHAR 10, default `NONE'), \texttt{sentiment} (VARCHAR 20: bull/bear/hold), \texttt{likes}, \texttt{views}, \texttt{comments} (INTEGER), \texttt{category} (VARCHAR 50), \texttt{confidence} (INTEGER 0--100), \texttt{timestamp} (BIGINT, Unix epoch ms), \texttt{createdAt} (TIMESTAMP)
+\end{itemize}
+
+\subsubsection{Entity 3: notes}
+Represents user-authored research notes (the Vault module).
+\begin{itemize}
+    \item \textbf{Primary Key:} \texttt{id} (SERIAL)
+    \item \textbf{Foreign Key:} \texttt{user\_id} $\rightarrow$ \texttt{users(id)} ON DELETE CASCADE
+    \item \textbf{Attributes:} \texttt{title} (VARCHAR 255, NOT NULL), \texttt{content} (TEXT, NOT NULL), \texttt{createdAt}, \texttt{updatedAt} (TIMESTAMP)
+\end{itemize}
+
+\subsubsection{Entity 4: sources}
+Represents uploaded research documents (PDF / Markdown).
+\begin{itemize}
+    \item \textbf{Primary Key:} \texttt{id} (SERIAL)
+    \item \textbf{Foreign Key:} \texttt{user\_id} $\rightarrow$ \texttt{users(id)} ON DELETE CASCADE
+    \item \textbf{Attributes:} \texttt{filename} (VARCHAR 255, NOT NULL), \texttt{content} (TEXT, NOT NULL), \texttt{type} (VARCHAR 50: pdf/md/txt), \texttt{createdAt} (TIMESTAMP)
+\end{itemize}
+
+\subsection{Relationships}
+
+\begin{tabular}{|l|l|c|l|}
+    \hline
+    \textbf{Relationship} & \textbf{Entities}       & \textbf{Cardinality} & \textbf{Participation} \\
+    \hline
+    WRITES                & users $\leftrightarrow$ notes   & 1 : N & Total (notes), Partial (users) \\
+    \hline
+    UPLOADS               & users $\leftrightarrow$ sources & 1 : N & Total (sources), Partial (users) \\
+    \hline
+    CAPTURES              & Extension $\rightarrow$ posts   & N : 1 (logical) & Total (posts) \\
+    \hline
+\end{tabular}
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{III.\ Entity Relationship Diagram}
+
+Chen's notation: \textbf{rectangles}~=~entities,\ \textbf{diamonds}~=~relationships,\ \textbf{ellipses}~=~attributes,\ \textbf{yellow ellipse}~=~primary key. Each entity has a distinct color.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{er_diagram.png}
+  \caption{Chen's ER Diagram --- AlphaWindow Database Schema}
+  \label{fig:er}
+\end{figure}
+
+\subsection*{1. Entity: User}
+This entity represents the individuals who can access the AlphaWindow platform.
+\begin{itemize}[noitemsep,topsep=0pt]
+    \item \textbf{id (Key Attribute):} Unique serial identifier for each user.
+    \item \textbf{username (Unique Attribute):} The unique login name for the user.
+    \item \textbf{password\_hash:} The Bcrypt-hashed password string.
+    \item \textbf{createdAt:} Timestamp of when the account was created.
+\end{itemize}
+
+\subsection*{2. Entity: Post (Intel Fragment)}
+This entity stores the raw data scraped from social media fragments.
+\begin{itemize}[noitemsep,topsep=0pt]
+    \item \textbf{id (Key Attribute):} Unique serial identifier for the post record.
+    \item \textbf{postId (Unique Attribute):} The original unique ID from the social platform.
+    \item \textbf{username/text:} Metadata and full content extracted from the X timeline.
+    \item \textbf{financialValidity:} An integer index representing data reliability.
+    \item \textbf{region/ticker:} Geographic focus and stock tickers identified in the post.
+    \item \textbf{sentiment/category:} AI-derived classifications (bull/bear/hold and domain topics).
+    \item \textbf{confidence:} AI-generated reliability score (0--100).
+    \item \textbf{likes / views / comments:} Numerical engagement metrics.
+    \item \textbf{timestamp / createdAt:} Original publication time and internal record creation time.
+\end{itemize}
+
+\subsection*{3. Entity: Note (Vault)}
+This entity represents the research notes and hypotheses created by users.
+\begin{itemize}[noitemsep,topsep=0pt]
+    \item \textbf{id (Key Attribute):} Unique serial identifier for the note.
+    \item \textbf{title/content:} The descriptive headline and body text of the research note.
+    \item \textbf{createdAt / updatedAt:} Timestamps for initial creation and most recent modification.
+\end{itemize}
+
+\subsection*{4. Entity: Source (Document)}
+This entity manages the uploaded PDF and Markdown files used for RAG analysis.
+\begin{itemize}[noitemsep,topsep=0pt]
+    \item \textbf{id (Key Attribute):} Unique serial identifier for the document.
+    \item \textbf{filename/content:} Original name and parsed text content extracted from the file.
+    \item \textbf{type:} The file format extension (pdf, md, or txt).
+    \item \textbf{createdAt:} Upload timestamp.
+\end{itemize}
+
+\subsection*{Relationships}
+\begin{itemize}[topsep=0pt]
+    \item \textbf{Creates (User to Note):} A 1:N relationship where one user can create many notes, but each note belongs to exactly one user.
+    \item \textbf{Uploads (User to Source):} A 1:N relationship where one user can upload multiple source documents for analysis.
+    \item \textbf{Analyze (System/User to Post):} While the current schema does not explicitly link posts to a specific user\_id (as they are part of a global research feed), they are processed and categorized by the local AI intelligence layer.
+\end{itemize}
+
+
+
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{IV.\ Relational Model}
+
+Converting the ER diagram yields four relations (underlined = primary key):
+
+\subsubsection*{Relation 1: users}
+\[\mathbf{users}(\underline{id},\ username,\ password\_hash,\ createdAt)\]
+Primary Key: \texttt{id} \quad|\quad Unique constraint on \texttt{username}
+
+\subsubsection*{Relation 2: posts}
+\[\mathbf{posts}(\underline{id},\ postId,\ username,\ text,\ financialValidity,\ region,\ ticker,\ sentiment,\ likes,\ views,\ comments,\ category,\ confidence,\ timestamp,\ createdAt)\]
+Primary Key: \texttt{id} \quad|\quad Alternate Key (UNIQUE): \texttt{postId}
+
+\subsubsection*{Relation 3: notes}
+\[\mathbf{notes}(\underline{id},\ user\_id,\ title,\ content,\ createdAt,\ updatedAt)\]
+Primary Key: \texttt{id} \quad|\quad Foreign Key: \texttt{user\_id} $\rightarrow$ \texttt{users(id)} ON DELETE CASCADE
+
+\subsubsection*{Relation 4: sources}
+\[\mathbf{sources}(\underline{id},\ user\_id,\ filename,\ content,\ type,\ createdAt)\]
+Primary Key: \texttt{id} \quad|\quad Foreign Key: \texttt{user\_id} $\rightarrow$ \texttt{users(id)} ON DELETE CASCADE
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{V.\ Normalization}
+
+\subsection{Table: posts (most complex; analyzed fully)}
+
+\subsubsection{1NF --- First Normal Form}
+\textbf{Condition:} All attributes atomic; no repeating groups.\\
+\textbf{Status: \color{codegreen}Satisfied.} Every column holds a single atomic value: \texttt{sentiment} stores one enum string (e.g.\ \texttt{'bull'}), \texttt{category} one string, and engagement metrics (\texttt{likes}, \texttt{views}, \texttt{comments}) are separate INTEGER columns---not arrays or comma-separated strings.
+
+\subsubsection{2NF --- Second Normal Form}
+\textbf{Condition:} In 1NF, and all non-key attributes fully functionally dependent on the entire PK.\\
+\textbf{Status: \color{codegreen}Satisfied.} The primary key is the single-attribute \texttt{id} (SERIAL); no composite key exists, so partial dependency is structurally impossible. Every attribute (\texttt{text}, \texttt{sentiment}, \texttt{confidence},~\ldots) depends wholly on \texttt{id}.
+
+\subsubsection{3NF --- Third Normal Form}
+\textbf{Condition:} In 2NF, and no transitive dependencies among non-key attributes.\\
+\textbf{Status: \color{codegreen}Satisfied.} No non-key attribute determines another. \texttt{category} does \emph{not} determine \texttt{sentiment}; both are assigned independently by the AI model per post.
+
+\subsubsection{BCNF --- Boyce-Codd Normal Form}
+\textbf{Condition:} For every FD $X \rightarrow Y$, $X$ must be a superkey.\\
+\textbf{Status: \color{codegreen}Satisfied.} The only determinants are \texttt{id} and \texttt{postId}, both superkeys of \texttt{posts}. No non-superkey determines any attribute.
+
+\subsection{Tables: users, notes, sources}
+All three satisfy \textbf{1NF through BCNF} by the same reasoning: single-column serial PKs, no composite keys, no transitive or partial functional dependencies. Foreign key columns (\texttt{user\_id}) are non-determinants—they are looked-up references, not functional determinants.
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{VI.\ SQL Queries}
+
+All queries below are the \textbf{actual production queries used in \texttt{server.ts}}, reproduced verbatim with parameterized placeholders shown as \texttt{\$1}, \texttt{\$2}, etc.
+
+% ─── DDL ─────────────────────────────────────────────────────────────────────
+\subsection{DDL --- Table Creation (from \texttt{initializeDatabase()})}
+
+\textbf{Query 1: Create \texttt{users} table}
+\begin{lstlisting}[style=sqlstyle]
+CREATE TABLE IF NOT EXISTS users (
+  id             SERIAL PRIMARY KEY,
+  username       VARCHAR(255) UNIQUE NOT NULL,
+  password_hash  TEXT NOT NULL,
+  "createdAt"    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+\end{lstlisting}
+
+\textbf{Query 2: Create \texttt{posts} table}
+\begin{lstlisting}[style=sqlstyle]
+CREATE TABLE IF NOT EXISTS posts (
+  id                  SERIAL PRIMARY KEY,
+  "postId"            VARCHAR(255) UNIQUE NOT NULL,
+  username            VARCHAR(255) NOT NULL,
+  text                TEXT NOT NULL,
+  "financialValidity" INTEGER DEFAULT 50,
+  region              VARCHAR(100) DEFAULT 'Global',
+  ticker              VARCHAR(10)  DEFAULT 'NONE',
+  sentiment           VARCHAR(20)  DEFAULT 'hold',
+  likes               INTEGER DEFAULT 0,
+  views               INTEGER DEFAULT 0,
+  "comments"          INTEGER DEFAULT 0,
+  "category"          VARCHAR(50)  DEFAULT 'General',
+  timestamp           BIGINT NOT NULL,
+  "createdAt"         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+\end{lstlisting}
+
+\textbf{Query 3: Create \texttt{notes} table}
+\begin{lstlisting}[style=sqlstyle]
+CREATE TABLE IF NOT EXISTS notes (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  title       VARCHAR(255) NOT NULL,
+  content     TEXT NOT NULL,
+  "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+\end{lstlisting}
+
+\textbf{Query 4: Create \texttt{sources} table}
+\begin{lstlisting}[style=sqlstyle]
+CREATE TABLE IF NOT EXISTS sources (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  filename    VARCHAR(255) NOT NULL,
+  content     TEXT NOT NULL,
+  type        VARCHAR(50) NOT NULL,
+  "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+\end{lstlisting}
+
+\textbf{Query 5: Live schema migration --- add new columns safely}
+\begin{lstlisting}[style=sqlstyle]
+-- Run each time the server starts; safe to re-run on existing DB
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS likes     INTEGER DEFAULT 0;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS views     INTEGER DEFAULT 0;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS comments  INTEGER DEFAULT 0;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS category  VARCHAR(50) DEFAULT 'General';
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS confidence INTEGER DEFAULT 0;
+\end{lstlisting}
+
+\textbf{Query 6: Create performance index on \texttt{timestamp}}
+\begin{lstlisting}[style=sqlstyle]
+-- DESC index mirrors ORDER BY timestamp DESC in every feed query
+CREATE INDEX IF NOT EXISTS idx_posts_timestamp ON posts(timestamp DESC);
+\end{lstlisting}
+
+% ─── DML - Auth ──────────────────────────────────────────────────────────────
+\subsection{DML --- Authentication Endpoints}
+
+\textbf{Query 7: Register a new user (\texttt{POST /api/auth/register})}
+\begin{lstlisting}[style=sqlstyle]
+INSERT INTO users (username, password_hash)
+VALUES ($1, $2)
+RETURNING id, username;
+-- $1 = 'bria_jain'
+-- $2 = bcrypt hash of password (cost factor 10)
+\end{lstlisting}
+
+\textbf{Query 8: Authenticate user at login (\texttt{POST /api/auth/login})}
+\begin{lstlisting}[style=sqlstyle]
+SELECT * FROM users
+WHERE username = $1;
+-- $1 = 'shraddha_holikatti'
+-- password_hash from result is compared with bcrypt.compare()
+\end{lstlisting}
+
+% ─── DML - Posts ─────────────────────────────────────────────────────────────
+\subsection{DML --- Posts Ingestion}
+
+\textbf{Query 9: Check if post already exists (deduplication guard)}
+\begin{lstlisting}[style=sqlstyle]
+SELECT * FROM posts
+WHERE "postId" = $1;
+-- $1 = '1909274561827364965'  (the native X status ID)
+-- If row exists, skip AI analysis and reuse stored category/sentiment
+\end{lstlisting}
+
+\textbf{Query 10: UPSERT post --- insert new or refresh engagement metrics}
+\begin{lstlisting}[style=sqlstyle]
+-- This is the core ingestion query called by POST /api/analyze
+INSERT INTO posts
+  ("postId", username, text, "financialValidity", region, ticker,
+   sentiment, likes, views, comments, timestamp, category, confidence)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+ON CONFLICT ("postId") DO UPDATE SET
+  likes      = EXCLUDED.likes,
+  views      = EXCLUDED.views,
+  comments   = EXCLUDED.comments,
+  timestamp  = EXCLUDED.timestamp,
+  category   = EXCLUDED.category,
+  sentiment  = EXCLUDED.sentiment,
+  confidence = EXCLUDED.confidence;
+-- Sample values:
+-- $1='1909274561827364965', $2='elonmusk', $3='Tesla Q1 earnings ...',
+-- $4=50, $5='Global', $6='TSLA', $7='bull',
+-- $8=15000, $9=220000, $10=4300, $11=1712400000000,
+-- $12='Finance', $13=88
+\end{lstlisting}
+
+\textbf{Query 11: Retrieve live intelligence feed (\texttt{GET /api/posts})}
+\begin{lstlisting}[style=sqlstyle]
+SELECT "postId", username, text, "financialValidity", region, ticker,
+       sentiment, likes, views, comments, timestamp, category, confidence
+FROM posts
+ORDER BY timestamp DESC
+LIMIT 1000;
+\end{lstlisting}
+
+\textbf{Query 12: Count total ingested posts (\texttt{GET /api/stats})}
+\begin{lstlisting}[style=sqlstyle]
+SELECT COUNT(*) AS count FROM posts;
+-- Returns: { total: 1847 }
+\end{lstlisting}
+
+\textbf{Query 13: Wipe all posts (24-hour auto-reset + \texttt{POST /api/reset})}
+\begin{lstlisting}[style=sqlstyle]
+DELETE FROM posts;
+-- Runs every 24 hours via setInterval(86400000) to keep the feed fresh
+\end{lstlisting}
+
+% ─── DML - DBMS Console ──────────────────────────────────────────────────────
+\subsection{DML --- DBMS Console (Schema Explorer)}
+
+\textbf{Query 14: Fetch all tables with live row counts (\texttt{GET /api/db/tables})}
+\begin{lstlisting}[style=sqlstyle]
+SELECT
+  table_name AS "tableName",
+  (xpath('/row/c/text()',
+         query_to_xml(
+           format('SELECT count(*) AS c FROM %I', table_name),
+           false, true, ''
+         )
+  ))[1]::text::int AS "rowCount"
+FROM information_schema.tables
+WHERE table_schema = 'public'
+ORDER BY table_name;
+-- Returns: [{tableName:'notes',rowCount:12},{tableName:'posts',rowCount:1847},...]
+\end{lstlisting}
+
+% ─── DML - Vault ─────────────────────────────────────────────────────────────
+\subsection{DML --- Vault (Notes) Module}
+
+\textbf{Query 15: Fetch all notes for authenticated user (\texttt{GET /api/notes})}
+\begin{lstlisting}[style=sqlstyle]
+SELECT * FROM notes
+WHERE user_id = $1
+ORDER BY "updatedAt" DESC;
+-- $1 = req.user.id (decoded from JWT)
+\end{lstlisting}
+
+\textbf{Query 16: Create a new note (\texttt{POST /api/notes}, no \texttt{id} in body)}
+\begin{lstlisting}[style=sqlstyle]
+INSERT INTO notes (user_id, title, content)
+VALUES ($1, $2, $3)
+RETURNING *;
+-- $1=3, $2='Fed Watch', $3='Rate hold: dovish pivot expected Q3 2025'
+\end{lstlisting}
+
+\textbf{Query 17: Update an existing note (\texttt{POST /api/notes}, with \texttt{id} in body)}
+\begin{lstlisting}[style=sqlstyle]
+UPDATE notes
+SET title = $1, content = $2, "updatedAt" = CURRENT_TIMESTAMP
+WHERE id = $3 AND user_id = $4
+RETURNING *;
+-- WHERE guards prevent users from editing each other's notes
+\end{lstlisting}
+
+\textbf{Query 18: Delete a note (\texttt{DELETE /api/notes/:id})}
+\begin{lstlisting}[style=sqlstyle]
+DELETE FROM notes
+WHERE id = $1 AND user_id = $2;
+-- $1=7, $2=3  (user can only delete their own notes)
+\end{lstlisting}
+
+% ─── DML - Sources ───────────────────────────────────────────────────────────
+\subsection{DML --- Source Documents Module}
+
+\textbf{Query 19: List uploaded documents (\texttt{GET /api/sources})}
+\begin{lstlisting}[style=sqlstyle]
+SELECT id, filename, type, "createdAt"
+FROM sources
+WHERE user_id = $1
+ORDER BY "createdAt" DESC;
+-- content column is excluded (can be MB of text)
+\end{lstlisting}
+
+\textbf{Query 20: Store parsed document (\texttt{POST /api/sources/upload})}
+\begin{lstlisting}[style=sqlstyle]
+INSERT INTO sources (user_id, filename, content, type)
+VALUES ($1, $2, $3, $4)
+RETURNING id, filename, type;
+-- $1=3, $2='macro_report_q1.pdf', $3='<full extracted text>', $4='pdf'
+\end{lstlisting}
+
+\textbf{Query 21: Delete a source document (\texttt{DELETE /api/sources/:id})}
+\begin{lstlisting}[style=sqlstyle]
+DELETE FROM sources
+WHERE id = $1 AND user_id = $2;
+\end{lstlisting}
+
+% ─── AI RAG Queries ──────────────────────────────────────────────────────────
+\subsection{DML --- AI Research Analyst (RAG Multi-Layer Retrieval)}
+
+\textbf{Query 22: Layer 1 --- Ticker-based retrieval}
+\begin{lstlisting}[style=sqlstyle]
+SELECT username, text, sentiment, category
+FROM posts
+WHERE ticker = ANY($1)
+ORDER BY timestamp DESC
+LIMIT 15;
+-- $1 = ARRAY['TSLA','NVDA']  (extracted from user query via regex \$[A-Z]+)
+\end{lstlisting}
+
+\textbf{Query 23: Layer 2 --- Category-based retrieval}
+\begin{lstlisting}[style=sqlstyle]
+SELECT username, text, sentiment, category
+FROM posts
+WHERE category = ANY($1)
+ORDER BY timestamp DESC
+LIMIT 15;
+-- $1 = ARRAY['Finance','Technology']  (mapped from keywords in user query)
+\end{lstlisting}
+
+\textbf{Query 24: Layer 3 --- Broad keyword search across post text}
+\begin{lstlisting}[style=sqlstyle]
+-- Dynamically constructed for N keywords; example with 3 keywords:
+SELECT username, text, sentiment, category
+FROM posts
+WHERE text ILIKE $1 OR text ILIKE $2 OR text ILIKE $3
+ORDER BY timestamp DESC
+LIMIT 30;
+-- $1='%bitcoin%', $2='%crypto%', $3='%halving%'
+\end{lstlisting}
+
+\textbf{Query 25: Layer 4 --- Search uploaded source documents + filename}
+\begin{lstlisting}[style=sqlstyle]
+SELECT filename AS username,
+       content  AS text,
+       'source' AS sentiment,
+       'Document' AS category
+FROM sources
+WHERE (content  ILIKE $1 OR filename ILIKE $1
+    OR content  ILIKE $2 OR filename ILIKE $2)
+  AND user_id = $3
+LIMIT 8;
+-- $1='%bitcoin%', $2='%crypto%', $3=3
+\end{lstlisting}
+
+\textbf{Query 26: Count matching posts (discussion volume signal)}
+\begin{lstlisting}[style=sqlstyle]
+SELECT COUNT(*) FROM posts
+WHERE text ILIKE $1 OR text ILIKE $2 OR text ILIKE $3;
+-- Used to tell AI: "1,204 fragments mention this topic"
+\end{lstlisting}
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{VII.\ Project Demonstration}
+
+\subsection{Tools, Software, and Libraries Used}
+
+\begin{longtable}{|l|l|p{5.5cm}|}
+    \hline
+    \textbf{Tool / Library} & \textbf{Version} & \textbf{Purpose} \\
+    \hline
+    PostgreSQL         & 15      & Primary RDBMS, all data storage \\
+    \hline
+    Node.js / TypeScript & v20 / 5.8 & Backend runtime, type safety \\
+    \hline
+    Express.js         & 4.21    & REST API framework \\
+    \hline
+    pg (node-postgres) & 8.11    & Connection pooling to PostgreSQL \\
+    \hline
+    React + Vite       & 19 / 6.2 & Frontend SPA \\
+    \hline
+    Ollama + Qwen 2.5  & 1.5B    & Local AI inference (zero API cost) \\
+    \hline
+    Chrome Extension (MV3) & ---  & Auto-scraper for X.com timeline \\
+    \hline
+    bcryptjs           & 3.0     & Secure password hashing \\
+    \hline
+    jsonwebtoken       & 9.0     & JWT session tokens \\
+    \hline
+    multer             & 2.1     & Multipart file upload (PDF/MD) \\
+    \hline
+    pdf-parse          & 2.4     & Text extraction from PDF files \\
+    \hline
+    Tailwind CSS       & 4.1     & UI styling \\
+    \hline
+    lucide-react       & 0.546   & Icon library \\
+    \hline
+\end{longtable}
+
+
+\subsection{Dashboard Modules}
+
+\subsubsection{1. Landing / Auth Page}
+Sign-in UI. Credentials checked against the \texttt{users} table using \texttt{bcrypt.compare()}. A JWT token (24h expiry) is issued and stored client-side to gate protected routes.
+
+\subsubsection{2. Intelligence Feed (Dashboard)}
+Calls \texttt{GET /api/posts} (Query 11). Posts are rendered as cards with color-coded category badges, sentiment indicators (Bull/Bear/Hold), confidence percentages, and engagement metrics. The user can re-sort by Timestamp, Views, or Likes.
+
+\begin{figure}[H]
+  \centering
+    \includegraphics[width=0.95\linewidth]{dashboard.png}
+  \caption{AlphaWindow Intelligence Feed --- Main Dashboard}
+  \label{fig:dashboard}
+\end{figure}
+
+\subsubsection{3. Vault (Research Notes)}
+Calls Queries 15--18. A personal markdown note editor scoped to the authenticated user. Notes persist across sessions via the \texttt{notes} table.
+
+\begin{figure}[H]
+  \centering
+    \includegraphics[width=0.95\linewidth]{vault.png}
+  \caption{AlphaWindow Vault --- Research Notes Module}
+  \label{fig:vault}
+\end{figure}
+
+\subsubsection{4. DBMS Console}
+Calls Queries 14 (schema explorer) and a raw SQL passthrough endpoint (\texttt{POST /api/db/query}) that executes any PostgreSQL command entered in the web terminal. Protected by JWT middleware.
+
+\subsubsection{5. AI Research Analyst (RAG)}
+Calls Queries 22--26. The user types a natural language question; the backend performs multi-layer SQL retrieval then injects the results into a Qwen 2.5 prompt for synthesis and returns a tactical intelligence report.
+
+\begin{figure}[H]
+  \centering
+    \includegraphics[width=0.95\linewidth]{model.png}
+  \caption{AlphaWindow AI Research Analyst --- Local RAG Model Interface}
+  \label{fig:model}
+\end{figure}
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{VIII.\ Self-Learning Beyond Classroom}
+
+\subsubsection{1. PostgreSQL \texttt{ON CONFLICT} (UPSERT)}
+Standard SQL has no UPSERT syntax. PostgreSQL's \texttt{INSERT ... ON CONFLICT ("postId") DO UPDATE SET ...} solves the idempotency problem: re-ingesting the same post refreshes its metrics instead of throwing a duplicate-key error (Query 10).
+
+\subsubsection{2. \texttt{query\_to\_xml} and \texttt{xpath} for Dynamic Row Counts}
+Query 14 uses \texttt{query\_to\_xml()} to dynamically count rows in any table by name---a PostgreSQL-specific function not covered in class. This powers the live schema explorer in the DBMS Console.
+
+\subsubsection{3. PostgreSQL Connection Pooling (\texttt{pg.Pool})}
+Instead of opening a new TCP connection for each of the 26 queries above, a pool of persistent connections is shared. This reduces latency and prevents connection exhaustion under concurrent extension traffic.
+
+\subsubsection{4. JWT Stateless Authentication}
+Learned to implement a stateless auth layer: the server signs a payload \texttt{\{id, username\}} with a secret key; subsequent requests attach this token in the \texttt{Authorization: Bearer} header and are verified without a database lookup.
+
+\subsubsection{5. Retrieval-Augmented Generation (RAG)}
+Designed from scratch a four-layer retrieval pipeline (Queries 22--26) that feeds real database fragments to a local LLM as context. This ensures the AI answers are grounded in actual stored data, not hallucinated.
+
+\subsubsection{6. Chrome Extension Manifest V3 \& Cross-Origin Fetch}
+Built the data ingestion layer as a Chrome Extension that runs a content script inside \texttt{x.com} and POSTs to \texttt{localhost:3000}---a cross-origin call that required configuring Express CORS headers with a \texttt{*} origin wildcard as a fallback.
+
+\subsubsection{7. Live Schema Migration}
+Used \texttt{ALTER TABLE ... ADD COLUMN IF NOT EXISTS} (Query 5) to safely add the \texttt{category}, \texttt{confidence}, and engagement columns to a live production table without downtime or data loss.
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{IX.\ Learning from the Project}
+
+\begin{enumerate}
+    \item \textbf{Applied DBMS Theory:} Every classroom concept---ER modeling, normalization, DDL/DML/DCL---was applied to a live running system, making abstract theory concrete.
+
+    \item \textbf{Parameterized Queries Prevent SQL Injection:} Every query in \texttt{server.ts} uses \texttt{\$1}, \texttt{\$2} placeholders (not string concatenation), teaching us that security must be built into data access---not added later.
+
+    \item \textbf{Data Types Matter at Scale:} Choosing \texttt{BIGINT} for \texttt{timestamp} (X uses 13-digit Unix millisecond epochs) vs.\ \texttt{INTEGER} was a critical decision. An \texttt{INTEGER} would overflow for any post after 2038.
+
+    \item \textbf{Indexes are Not Optional:} Without the index on \texttt{timestamp} (Query 6), fetching 1,000 posts \texttt{ORDER BY timestamp DESC} performs a full sequential scan on a table that can hold tens of thousands of rows.
+
+    \item \textbf{ON DELETE CASCADE Simplifies Application Logic:} By declaring \texttt{REFERENCES users(id) ON DELETE CASCADE} on \texttt{notes} and \texttt{sources}, deleting a user automatically removes all their data---no extra application-level cleanup required.
+
+    \item \textbf{Separation of Concerns:} The Chrome Extension only ingests; the Express backend only processes and routes; PostgreSQL only persists. This layering made debugging individual failures straightforward.
+\end{enumerate}
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{X.\ Challenges Faced}
+
+\begin{enumerate}
+    \item \textbf{Duplicate Ingestion:} The Chrome Extension runs in a continuous 5-second loop, re-encountering the same posts. Without the UPSERT pattern (Query 10), the \texttt{posts} table would accumulate millions of duplicates within hours.
+
+    \item \textbf{Live Schema Evolution:} Adding \texttt{category} and \texttt{confidence} columns after the table already had thousands of rows required the \texttt{IF NOT EXISTS} guard (Query 5) to run safely on startup without failing if columns already existed.
+
+    \item \textbf{Type Coercion from JavaScript:} The Extension sends all values as strings via JSON. PostgreSQL's strict typing rejected \texttt{'15000'} for an \texttt{INTEGER} column. The backend wraps all numeric fields in explicit \texttt{Number()} casts before binding them.
+
+    \item \textbf{AI Latency Bottleneck:} The Qwen 2.5 model takes 1--3 seconds per post. Running it on every incoming request was too slow. The solution was Query 9 (existence check): if the post is already in the database, skip the AI call and reuse stored results.
+
+    \item \textbf{Cross-Origin CORS Blocking:} Chrome blocked the Extension's cross-origin \texttt{fetch} to \texttt{localhost:3000}. Fixing it required both configuring the \texttt{cors} middleware AND manually setting \texttt{Access-Control-Allow-Origin: *} headers as a fallback on every Express route.
+
+    \item \textbf{CommonJS/ESM Module Conflict:} The \texttt{pdf-parse} library (CommonJS) conflicts with \texttt{"type": "module"} in \texttt{package.json} (ESM). Resolution required using \texttt{createRequire(import.meta.url)} to create a local \texttt{require} function that bridges the two module systems.
+\end{enumerate}
+
+% ═════════════════════════════════════════════════════════════════════════════
+
+\newpage
+\section{XI.\ Conclusion}
+
+AlphaWindow demonstrates that a well-designed relational database is the foundation of any intelligent application. The project went far beyond standard CRUD---it delivered a production-grade, AI-augmented intelligence platform backed entirely by PostgreSQL running on local hardware.
+
+\textbf{Key Takeaways:}
+\begin{itemize}
+    \item A normalized schema with proper constraints (\texttt{UNIQUE}, \texttt{FOREIGN KEY}, \texttt{NOT NULL}, \texttt{ON CONFLICT}) prevents data corruption at the most reliable layer of the stack.
+    \item Indexes are not premature optimization---they are baseline requirements for latency-sensitive queries on large tables.
+    \item Modern full-stack applications are tightly coupled to their database design. A poorly-modeled schema propagates complexity upward into every application layer.
+    \item Local AI (Ollama + Qwen 2.5) paired with a local SQL database can replicate cloud-native analytics platforms at zero recurring cost and with complete data sovereignty.
+    \item The 26 queries in this report cover the full spectrum of SQL operations: DDL, DML, constraints, indexes, dynamic metadata queries, UPSERT, and multi-layer \texttt{ILIKE} search---skills directly taught in this course and now deployed in a real system.
+\end{itemize}
+
+\textit{Data is only valuable when it is structured, stored, and made queryable.}
+
+% ═════════════════════════════════════════════════════════════════════════════
+\end{document}
