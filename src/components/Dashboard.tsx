@@ -9,6 +9,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import Vault from './Vault';
 import Analyst from './Analyst';
 import DBMS from './DBMS';
+import SituationMonitor from './SituationMonitor';
+import AnalyticsView from './AnalyticsView';
+import UserRegistry from './UserRegistry';
+import { Shield, Radar, BarChart3 as ChartIcon, AlertOctagon, Users } from 'lucide-react';
 
 
 
@@ -29,11 +33,11 @@ interface Post {
 
 interface DashboardProps {
   token: string;
-  user: { id: number; username: string };
+  user: { id: number; username: string; role: string };
   onLogout: () => void;
 }
 
-type View = 'feed' | 'vault' | 'profile' | 'analyst' | 'db';
+type View = 'feed' | 'vault' | 'profile' | 'analyst' | 'db' | 'situation' | 'analytics' | 'users';
 
 
 
@@ -149,13 +153,17 @@ export default function Dashboard({ token, user, onLogout }: DashboardProps) {
         {/* Profile Section */}
         <div className="p-6 border-b border-gold/10 bg-bg-2">
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-gold/10 border border-gold/20 flex items-center justify-center shrink-0">
-              <User className="w-5 h-5 text-gold" />
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+              user.role === 'commander' ? 'bg-gold/10 border-gold/30 text-gold shadow-[0_0_10px_rgba(197,160,89,0.2)]' : 'bg-white/5 border-white/10 text-neu'
+            }`}>
+              {user.role === 'commander' ? <Shield className="w-5 h-5" /> : <User className="w-5 h-5" />}
             </div>
             {isSidebarOpen && (
               <div className="overflow-hidden">
                 <div className="text-xs font-bold text-white truncate uppercase tracking-tighter">{user.username}</div>
-                <div className="text-[9px] text-gold/60 font-bold tracking-widest">{user.id.toString().padStart(4, '0')} · OPERATOR</div>
+                <div className="text-[9px] text-gold/60 font-bold tracking-widest">
+                  {user.id.toString().padStart(4, '0')} · {user.role === 'commander' ? 'COMMANDER' : 'OPERATOR'}
+                </div>
               </div>
             )}
           </div>
@@ -167,11 +175,26 @@ export default function Dashboard({ token, user, onLogout }: DashboardProps) {
             <div className="text-[10px] text-neu uppercase tracking-[0.2em] mb-4 pl-2 font-bold">Core Systems</div>
             <div className="space-y-1">
               <NavBtn 
+                icon={<Radar className="w-4 h-4" />} 
+                label="Situation Monitor" 
+                active={activeView === 'situation'} 
+                collapsed={!isSidebarOpen}
+                onClick={() => setActiveView('situation')} 
+                highlight
+              />
+              <NavBtn 
                 icon={<LayoutGrid className="w-4 h-4" />} 
                 label="Cockpit" 
                 active={activeView === 'feed'} 
                 collapsed={!isSidebarOpen}
                 onClick={() => setActiveView('feed')} 
+              />
+              <NavBtn 
+                icon={<ChartIcon className="w-4 h-4" />} 
+                label="Tactical Visuals" 
+                active={activeView === 'analytics'} 
+                collapsed={!isSidebarOpen}
+                onClick={() => setActiveView('analytics')} 
               />
               <NavBtn 
                 icon={<Book className="w-4 h-4" />} 
@@ -187,13 +210,24 @@ export default function Dashboard({ token, user, onLogout }: DashboardProps) {
                 collapsed={!isSidebarOpen}
                 onClick={() => setActiveView('analyst')} 
               />
-              <NavBtn 
-                icon={<Database className="w-4 h-4" />} 
-                label="DB Engine" 
-                active={activeView === 'db'} 
-                collapsed={!isSidebarOpen}
-                onClick={() => setActiveView('db')} 
-              />
+              {user.role === 'commander' && (
+                <>
+                  <NavBtn 
+                    icon={<Users className="w-4 h-4" />} 
+                    label="User Registry" 
+                    active={activeView === 'users'} 
+                    collapsed={!isSidebarOpen}
+                    onClick={() => setActiveView('users')} 
+                  />
+                  <NavBtn 
+                    icon={<Database className="w-4 h-4" />} 
+                    label="DB Engine" 
+                    active={activeView === 'db'} 
+                    collapsed={!isSidebarOpen}
+                    onClick={() => setActiveView('db')} 
+                  />
+                </>
+              )}
               <NavBtn 
                 icon={<User className="w-4 h-4" />} 
                 label="Operator" 
@@ -418,7 +452,7 @@ export default function Dashboard({ token, user, onLogout }: DashboardProps) {
               >
                 <Analyst token={token} />
               </motion.div>
-            ) : activeView === 'db' ? (
+            ) : (activeView === 'db' && user.role === 'commander') ? (
               <motion.div 
                 key="db"
                 initial={{ opacity: 0, x: 20 }}
@@ -428,9 +462,37 @@ export default function Dashboard({ token, user, onLogout }: DashboardProps) {
               >
                 <DBMS token={token} />
               </motion.div>
+            ) : activeView === 'situation' ? (
+              <motion.div 
+                key="situation"
+                initial={{ opacity: 0, scale: 1.05 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.05 }}
+                className="h-full"
+              >
+                <SituationMonitor token={token} />
+              </motion.div>
+            ) : activeView === 'analytics' ? (
+              <motion.div 
+                key="analytics"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="h-full overflow-y-auto custom-scrollbar"
+              >
+                <AnalyticsView token={token} />
+              </motion.div>
+            ) : (activeView === 'users' && user.role === 'commander') ? (
+              <motion.div 
+                key="users"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="h-full"
+              >
+                <UserRegistry token={token} />
+              </motion.div>
             ) : (
-
-
               <motion.div 
                 key="profile"
                 initial={{ opacity: 0, y: 20 }}
@@ -452,7 +514,9 @@ export default function Dashboard({ token, user, onLogout }: DashboardProps) {
                     </div>
                     <div className="bg-bg-3 p-4 rounded-xl border border-white/5">
                       <div className="text-[10px] text-neu mb-1">CLEARANCE</div>
-                      <div className="text-bull font-bold">LEVEL O-5</div>
+                      <div className={`font-bold ${user.role === 'commander' ? 'text-gold' : 'text-bull'}`}>
+                        {user.role === 'commander' ? 'LEVEL O-5 / COMMANDER' : 'LEVEL O-2 / OPERATOR'}
+                      </div>
                     </div>
                   </div>
                   
@@ -468,17 +532,17 @@ export default function Dashboard({ token, user, onLogout }: DashboardProps) {
 }
 
 // Helper Components
-function NavBtn({ icon, label, active, onClick, collapsed }: { icon: any, label: string, active: boolean, onClick: () => void, collapsed: boolean }) {
+function NavBtn({ icon, label, active, onClick, collapsed, highlight }: { icon: any, label: string, active: boolean, onClick: () => void, collapsed: boolean, highlight?: boolean }) {
   return (
     <button
       onClick={onClick}
       className={`w-full flex items-center gap-4 px-4 py-3 rounded-xl transition-all group border ${
         active 
           ? 'bg-gold/10 border-gold/30 text-gold shadow-[0_0_15px_rgba(197,160,89,0.05)]' 
-          : 'bg-transparent border-transparent text-neu hover:text-white hover:bg-white/5'
+          : highlight ? 'bg-gold/5 border-gold/5 text-neu/80 hover:bg-gold/10 hover:border-gold/20 hover:text-white' : 'bg-transparent border-transparent text-neu hover:text-white hover:bg-white/5'
       }`}
     >
-      <div className={`${active ? 'text-gold' : 'text-neu group-hover:text-gold/50'} transition-colors shrink-0`}>{icon}</div>
+      <div className={`${active ? 'text-gold' : highlight ? 'text-gold/50 group-hover:text-gold' : 'text-neu group-hover:text-gold/50'} transition-colors shrink-0`}>{icon}</div>
       {!collapsed && <span className="text-[12px] font-bold tracking-tight">{label}</span>}
     </button>
   );

@@ -8,11 +8,11 @@ type ViewState = 'landing' | 'auth' | 'dashboard';
 export default function App() {
   const [view, setView] = useState<ViewState>('landing');
   const [token, setToken] = useState<string | null>(localStorage.getItem('aw_token'));
-  const [user, setUser] = useState<{ id: number; username: string } | null>(
+  const [user, setUser] = useState<{ id: number; username: string; role: string } | null>(
     JSON.parse(localStorage.getItem('aw_user') || 'null')
   );
 
-  const handleLogin = (newToken: string, newUser: { id: number; username: string }) => {
+  const handleLogin = (newToken: string, newUser: { id: number; username: string; role: string }) => {
     setToken(newToken);
     setUser(newUser);
     localStorage.setItem('aw_token', newToken);

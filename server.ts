@@ -70,9 +70,13 @@ async function initializeDatabase() {
         id SERIAL PRIMARY KEY,
         username VARCHAR(255) UNIQUE NOT NULL,
         password_hash TEXT NOT NULL,
+        role VARCHAR(20) DEFAULT 'operator',
         "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
+
+    // Ensure role column exists for existing tables
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(20) DEFAULT 'operator';`);
 
     // Create notes table (Vault)
     await client.query(`
@@ -94,6 +98,17 @@ async function initializeDatabase() {
         filename VARCHAR(255) NOT NULL,
         content TEXT NOT NULL,
         type VARCHAR(50) NOT NULL,
+        "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    
+    // Create intel_journal table (Historical AI insights)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS intel_journal (
+        id SERIAL PRIMARY KEY,
+        insight TEXT NOT NULL,
+        defcon_at_time INTEGER,
+        top_sector VARCHAR(100),
         "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
@@ -205,8 +220,9 @@ async function startServer() {
   // --- DIAGNOSTIC ENDPOINTS ---
   server.get('/api/test', (req, res) => res.json({ success: true, message: 'API Core Online' }));
 
-  // --- DBMS (DATABASE) ENDPOINTS ---
+  // --- DBMS (DATABASE) ENDPOINTS (COMMANDER ONLY) ---
   server.get('/api/db/tables', authenticateToken, async (req: any, res) => {
+    if (req.user.role !== 'commander') return res.status(403).json({ error: 'Level 5 clearance required' });
     try {
       const result = await pool.query(`
         SELECT 
@@ -224,6 +240,7 @@ async function startServer() {
   });
 
   server.post('/api/db/query', authenticateToken, async (req: any, res) => {
+    if (req.user.role !== 'commander') return res.status(403).json({ error: 'Level 5 clearance required' });
     const { query: sqlQuery } = req.body;
     if (!sqlQuery) return res.status(400).json({ error: 'SQL query required' });
 
@@ -244,14 +261,31 @@ async function startServer() {
   // --- AUTH ENDPOINTS ---
 
   server.post('/api/auth/register', async (req, res) => {
-    const { username, password } = req.body;
+    const { username, password, role, bypassCode } = req.body;
     if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
 
     try {
       const hashedPassword = await bcrypt.hash(password, 10);
+      
+      // Check first user or bypass code
+      const countRes = await pool.query('SELECT COUNT(*) FROM users');
+      const isFirstUser = parseInt(countRes.rows[0].count) === 0;
+      
+      let assignedRole = 'operator';
+      
+      if (isFirstUser) {
+        assignedRole = 'commander';
+      } else if (role === 'commander') {
+        const secret = process.env.ADMIN_SECRET || 'ALPHA-O5';
+        if (bypassCode !== secret) {
+          return res.status(403).json({ error: 'Invalid Commander Bypass Code' });
+        }
+        assignedRole = 'commander';
+      }
+
       const result = await pool.query(
-        'INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id, username',
-        [username, hashedPassword]
+        'INSERT INTO users (username, password_hash, role) VALUES ($1, $2, $3) RETURNING id, username, role',
+        [username, hashedPassword, assignedRole]
       );
       res.status(201).json({ success: true, user: result.rows[0] });
     } catch (error: any) {
@@ -261,7 +295,7 @@ async function startServer() {
   });
 
   server.post('/api/auth/login', async (req, res) => {
-    const { username, password } = req.body;
+    const { username, password, role: requiredRole } = req.body;
     try {
       const result = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
       const user = result.rows[0];
@@ -270,15 +304,272 @@ async function startServer() {
         return res.status(401).json({ error: 'Invalid username or password' });
       }
 
-      const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '24h' });
-      res.json({ success: true, token, user: { id: user.id, username: user.username } });
+      // Enforce Portal Validation: If logging in through Commander portal, check role
+      if (requiredRole === 'commander' && user.role !== 'commander') {
+        return res.status(403).json({ error: 'Access Denied: Level 5 Clearance Required' });
+      }
+
+      const token = jwt.sign({ id: user.id, username: user.username, role: user.role }, JWT_SECRET, { expiresIn: '24h' });
+      res.json({ success: true, token, user: { id: user.id, username: user.username, role: user.role } });
     } catch (error) {
       res.status(500).json({ error: 'Login failed' });
     }
   });
 
+  // --- ADMIN (USER MANAGEMENT) ENDPOINTS ---
+  server.get('/api/admin/users', authenticateToken, async (req: any, res) => {
+    if (req.user.role !== 'commander') return res.status(403).json({ error: 'Access denied. Commander clearance only.' });
+    try {
+      const result = await pool.query('SELECT id, username, role, "createdAt" FROM users ORDER BY "createdAt" DESC');
+      res.json({ success: true, data: result.rows });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch user database' });
+    }
+  });
+
   server.get('/api/auth/me', authenticateToken, async (req: any, res) => {
     res.json({ success: true, user: req.user });
+  });
+
+  // --- SITUATION MONITOR ENDPOINTS ---
+
+  server.get('/api/intel/status', authenticateToken, async (req: any, res) => {
+    try {
+      // Get last 20 posts for situational summary
+      const recentPosts = await pool.query(
+        'SELECT text, category, confidence FROM posts ORDER BY timestamp DESC LIMIT 20'
+      );
+      
+      const texts = recentPosts.rows.map(r => `[${r.category}]: ${r.text}`).join('\n');
+      
+      // Calculate Alert Level (DEFCON)
+      // Level 5: Normal (Low volume, high confidence)
+      // Level 1: Crisis (High volume, low confidence or high conflict categories)
+      const countRes = await pool.query('SELECT COUNT(*) FROM posts WHERE timestamp > $1', [Date.now() - 3600000]);
+      const hourlyVolume = parseInt(countRes.rows[0].count);
+      
+      let defcon = 5;
+      if (hourlyVolume > 100) defcon = 1;
+      else if (hourlyVolume > 50) defcon = 2;
+      else if (hourlyVolume > 20) defcon = 3;
+      else if (hourlyVolume > 5) defcon = 4;
+
+      // Real-time Narrative Summary using AI
+      const summaryResponse = await fetch('http://localhost:11434/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'qwen2.5:1.5b',
+          prompt: `You are the AlphaWindow Tactical Intelligence Interface. 
+          Provide a single-sentence "SITUATION BRIEFING" based on these recent intel fragments:
+          
+          ${texts}
+          
+          STYLE: Professional, tactical, brief. Focus on what is unfolding RIGHT NOW.`,
+          stream: false
+        })
+      });
+
+      let summary = "Monitoring live signal feed. No significant anomalies detected.";
+      if (summaryResponse.ok) {
+        const data = await summaryResponse.json() as { response: string };
+        summary = data.response.trim();
+      }
+
+      res.json({ 
+        success: true, 
+        data: { 
+          defcon, 
+          summary, 
+          timestamp: Date.now(),
+          activeSignals: hourlyVolume
+        } 
+      });
+    } catch (error) {
+      console.error("Status Error:", error);
+      res.status(500).json({ error: 'Failed to fetch situation status' });
+    }
+  });
+
+  server.get('/api/intel/geotargets', authenticateToken, async (req: any, res) => {
+    try {
+      const result = await pool.query(
+        'SELECT id, username, text, category, confidence, region, timestamp FROM posts ORDER BY timestamp DESC LIMIT 30'
+      );
+
+      const targets = result.rows.map(row => {
+        // Use deterministic coordinates based on row ID or values if 'Global'
+        // Simple map from region to coordinate centers
+        const centers: { [key: string]: [number, number] } = {
+          'North America': [40, -100],
+          'Europe': [50, 10],
+          'Asia': [35, 100],
+          'Middle East': [25, 45],
+          'Africa': [0, 20],
+          'South America': [-15, -60],
+          'Oceania': [-25, 135],
+          'Global': [0, 0] // Will randomize if global
+        };
+
+        let lat = 0;
+        let lng = 0;
+
+        const regionKey = row.region && centers[row.region] ? row.region : 'Global';
+        const center = centers[regionKey];
+
+        if (regionKey === 'Global') {
+          // Deterministic pseudo-randomness based on ID
+          const seed = parseInt(row.id) * 1234.567;
+          lat = ((Math.sin(seed) * 10000) % 1) * 120 - 60; // -60 to 60
+          lng = ((Math.cos(seed) * 10000) % 1) * 360 - 180; // -180 to 180
+        } else {
+          const seed = parseInt(row.id);
+          lat = center[0] + ((Math.sin(seed) * 10000) % 1) * 10;
+          lng = center[1] + ((Math.cos(seed) * 10000) % 1) * 10;
+        }
+
+        return {
+          id: row.id,
+          label: row.username,
+          category: row.category,
+          risk: row.confidence,
+          lat,
+          lng,
+          snippet: row.text.substring(0, 80) + (row.text.length > 80 ? '...' : ''),
+          timestamp: row.timestamp
+        };
+      });
+
+      res.json({ success: true, data: targets });
+    } catch (error) {
+      console.error("GeoTargets Error:", error);
+      res.status(500).json({ error: 'Failed to fetch geospatial targets' });
+    }
+  });
+
+  server.get('/api/stats/aggregates', authenticateToken, async (req: any, res) => {
+    try {
+      // 1. Momentum (Hourly volume over last 24h, filling gaps with zeros)
+      const momentumRes = await pool.query(`
+        SELECT 
+          series.time,
+          COALESCE(counts.count, 0) as count
+        FROM (
+          SELECT generate_series(
+            date_trunc('hour', NOW()) - interval '23 hours',
+            date_trunc('hour', NOW()),
+            interval '1 hour'
+          ) as time
+        ) as series
+        LEFT JOIN (
+          SELECT 
+            date_trunc('hour', TO_TIMESTAMP(timestamp/1000)) as time,
+            COUNT(*) as count
+          FROM posts
+          WHERE timestamp > $1
+          GROUP BY 1
+        ) as counts ON series.time = counts.time
+        ORDER BY series.time ASC
+      `, [Date.now() - 24 * 3600 * 1000]);
+
+      // 2. Confidence Radar (Avg confidence by category)
+      const confidenceRes = await pool.query(`
+        SELECT 
+          category,
+          ROUND(AVG(confidence))::INTEGER as avg_confidence,
+          COUNT(*) as volume
+        FROM posts
+        GROUP BY category
+      `);
+
+      // 3. Entity Correlations (Simplified: top co-occurring categories and regions)
+      // This is conceptual for now; we'll return categories and volumes
+      const correlationRes = await pool.query(`
+        SELECT 
+          category as entity,
+          COUNT(*) as value
+        FROM posts
+        GROUP BY 1
+        ORDER BY 2 DESC
+        LIMIT 10
+      `);
+
+      res.json({
+        success: true,
+        data: {
+          momentum: momentumRes.rows,
+          confidence: confidenceRes.rows,
+          correlations: correlationRes.rows
+        }
+      });
+    } catch (error) {
+      console.error("Aggregates Error:", error);
+      res.status(500).json({ error: 'Failed to fetch statistics' });
+    }
+  });
+
+  // --- INTELLIGENCE JOURNAL ENDPOINTS ---
+
+  server.get('/api/intel/insights/history', authenticateToken, async (req: any, res) => {
+    try {
+      const result = await pool.query('SELECT * FROM intel_journal ORDER BY "createdAt" DESC LIMIT 50');
+      res.json({ success: true, data: result.rows });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch intelligence log' });
+    }
+  });
+
+  server.post('/api/intel/insights/generate', authenticateToken, async (req: any, res) => {
+    try {
+      // Aggregate data for AI analysis
+      const statsRes = await pool.query(`
+        SELECT 
+          category,
+          AVG(confidence) as avg_conf,
+          COUNT(*) as vol
+        FROM posts
+        WHERE timestamp > $1
+        GROUP BY 1
+        ORDER BY 3 DESC
+      `, [Date.now() - 3600000]); // Last hour
+      
+      const topData = statsRes.rows.slice(0, 3).map(r => `${r.category} (${Math.round(r.avg_conf)}%)`).join(', ');
+      const totalVol = statsRes.rows.reduce((sum, r) => sum + parseInt(r.vol), 0);
+      
+      // Call AI for strategic insight
+      const aiResponse = await fetch('http://localhost:11434/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'qwen2.5:1.5b',
+          prompt: `You are the AlphaWindow Strategic Analyst. 
+          Analyze this tactical signal data:
+          - Period: Last 60 minutes
+          - Volume: ${totalVol} signals
+          - Top Sectors: ${topData}
+          
+          Provide a single-sentence "STRATEGIC OUTLOOK" advising the operator on current risks or priorities.
+          STYLE: Evaluative, advisory, professional.`,
+          stream: false
+        })
+      });
+
+      let insight = "Signal density remains stable. Strategic posture unchanged.";
+      if (aiResponse.ok) {
+        const data = await aiResponse.json() as { response: string };
+        insight = data.response.trim();
+      }
+
+      // Save to Journal
+      const saveRes = await pool.query(
+        'INSERT INTO intel_journal (insight, defcon_at_time, top_sector) VALUES ($1, $2, $3) RETURNING *',
+        [insight, 5, statsRes.rows[0]?.category || 'General']
+      );
+
+      res.json({ success: true, data: saveRes.rows[0] });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to generate strategic insight' });
+    }
   });
 
   // --- VAULT (NOTES) ENDPOINTS ---
@@ -642,6 +933,43 @@ async function startServer() {
       console.error("Automatic reset error:", error);
     }
   }, 24 * 60 * 60 * 1000);
+
+  // Strategic Intelligence Snapshot (Every 2 hours)
+  setInterval(async () => {
+    try {
+      console.log("Generating Strategic Intelligence Snapshot...");
+      // Reuse the logic from the /api/intel/insights/generate endpoint
+      // Fetch stats for the last hour
+      const statsRes = await pool.query(`
+        SELECT category, AVG(confidence) as avg_conf, COUNT(*) as vol
+        FROM posts WHERE timestamp > $1 GROUP BY 1 ORDER BY 3 DESC
+      `, [Date.now() - 3600000]);
+      
+      const topData = statsRes.rows.slice(0, 3).map(r => `${r.category} (${Math.round(r.avg_conf)}%)`).join(', ');
+      const totalVol = statsRes.rows.reduce((sum, r) => sum + parseInt(r.vol), 0);
+
+      const aiResponse = await fetch('http://localhost:11434/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'qwen2.5:1.5b',
+          prompt: `You are the AlphaWindow Strategic Analyst. Provide an hourly "SITUATION SNAPSHOT" based on: Signals: ${totalVol}, Top Sectors: ${topData}. One professional sentence.`,
+          stream: false
+        })
+      });
+
+      if (aiResponse.ok) {
+        const data = await aiResponse.json() as { response: string };
+        await pool.query(
+          'INSERT INTO intel_journal (insight, defcon_at_time, top_sector) VALUES ($1, $2, $3)',
+          [data.response.trim(), 5, statsRes.rows[0]?.category || 'General']
+        );
+        console.log("Snapshot archived to journal.");
+      }
+    } catch (error) {
+      console.error("Strategic snapshot error:", error);
+    }
+  }, 2 * 60 * 60 * 1000);
 
   // Catch-all for undefined API routes to ensure we always return JSON, not HTML
   server.use('/api/*', (req, res) => {
